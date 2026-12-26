@@ -37,6 +37,8 @@ data class RawChannel(
     val tvgId: String,
     val group: String,
     val url: String,
+    /** 5.2.0-beta2: the title as read before (after the last comma), only to keep keys saved with it. */
+    val legacyName: String = name,
 )
 
 /** A channel merged across all sources: same name + country = same channel, with one stream per source. */

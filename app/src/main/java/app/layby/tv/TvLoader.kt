@@ -81,14 +81,15 @@ object TvLoader {
                         val inf = info
                         if (inf != null) {
                             val attrs = ATTR.findAll(inf).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
-                            val title = inf.substringAfterLast(',').trim().ifBlank { attrs["tvg-name"].orEmpty() }
+                            val title = M3uTitle.of(inf).ifBlank { attrs["tvg-name"].orEmpty() }
+                            val legacyTitle = M3uTitle.legacy(inf).ifBlank { attrs["tvg-name"].orEmpty() }
                             val group = attrs["group-title"]?.ifBlank { null } ?: groupFromExtgrp
                             // Skip films/series libraries: this section is for live channels.
                             val isVod = Regex("(?i)/(movie|series)/").containsMatchIn(line) ||
                                 Regex("\\.(mkv|mp4|avi)$", RegexOption.IGNORE_CASE).containsMatchIn(line)
                             // Some lines carry the next entry glued on ("…m3u8#EXTINF:-1,Name"): keep the link only.
                             val link = TvLink.withHeaders(line.substringBefore("#EXTINF").trim(), opts.toMap())
-                            val raw = RawChannel(s.id, title, attrs["tvg-logo"].orEmpty(), attrs["tvg-id"].orEmpty(), group, link)
+                            val raw = RawChannel(s.id, title, attrs["tvg-logo"].orEmpty(), attrs["tvg-id"].orEmpty(), group, link, legacyTitle)
                             if (!isVod) out += raw else vod += raw // films and series: kept for the Films & series hub
                         }
                         // A glued next entry starts here.
