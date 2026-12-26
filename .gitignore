@@ -18,3 +18,5 @@ signing-key-KEEP-PRIVATE/
 *.tgz
 # Built by CI from wg/
 app/libs/*.aar
+ios/DerivedData/
+ios/**/xcuserdata/
