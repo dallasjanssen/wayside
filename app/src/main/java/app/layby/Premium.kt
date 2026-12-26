@@ -224,8 +224,10 @@ object Premium {
 
     // ---------- 5.2: three streaming services free, all of them with Premium ----------
 
-    /** From this day (1 Feb 2027) a phone without Premium opens only its first 3 streaming services. */
-    const val STREAMING_LIMIT_FROM = 1801436400000L // 2027-02-01 00:00 Europe/Rome
+    /** Off in 5.2: the limit comes with Layby 6.0, together with the new Premium plans. */
+    const val STREAMING_LIMIT_ON = false
+    /** From this day (1 Jan 2027) a phone without Premium opens only its first 3 streaming services. */
+    const val STREAMING_LIMIT_FROM = 1798758000000L // 2027-01-01 00:00 Europe/Rome
     const val FREE_STREAMING = 3
 
     /** The streaming services that stay free: the first 3 shown on the car, in the order chosen on the phone. */
@@ -237,11 +239,11 @@ object Premium {
 
     /** May this phone open [site]? Always with Premium, and for everyone before the limit starts. */
     fun siteAllowed(c: Context, site: Site): Boolean =
-        unlocked(c) || System.currentTimeMillis() < STREAMING_LIMIT_FROM || freeSites(c).any { it.url == site.url }
+        !STREAMING_LIMIT_ON || unlocked(c) || System.currentTimeMillis() < STREAMING_LIMIT_FROM || freeSites(c).any { it.url == site.url }
 
     /** How many saved streaming services need Premium (0 before the limit or with Premium). */
     fun sitesLockedCount(c: Context): Int {
-        if (unlocked(c)) return 0
+        if (!STREAMING_LIMIT_ON || unlocked(c)) return 0
         val shown = Tiles.visible(c).count { it.key.startsWith("s:") }
         return (shown - FREE_STREAMING).coerceAtLeast(0)
     }
