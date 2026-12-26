@@ -4,6 +4,9 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Room keeps each database version's schema in app/schemas (in the repository), for migrations and their tests.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 android {
     namespace = "app.layby"
     compileSdk = 35
@@ -14,8 +17,8 @@ android {
         applicationId = "app.layby"
         minSdk = 26
         targetSdk = 35
-        versionCode = 144
-        versionName = "5.2.0-beta1"
+        versionCode = 145
+        versionName = "5.2.0-beta2"
     }
 
     // Release signing: the key is never stored in the repository. GitHub Actions passes it in from
