@@ -56,6 +56,8 @@ class MainActivity : AppCompatActivity() {
         app.layby.tv.TvHealthWorker.schedule(this)
         ui = PhoneUi(this)
         buildTabs()
+        // 6.0: the popcorn opening at every start (not when the welcome opens: it has its own popcorn)
+        if (savedInstanceState == null && !WelcomeActivity.shouldShow(this)) LaunchSplash.show(this)
     }
 
     /** Two tabs: Launchpad (the phone as the car's remote) and Settings (everything that was here before). */
