@@ -86,7 +86,7 @@ interface MusicDao {
     @Query("SELECT * FROM Track WHERE title LIKE :q OR artist LIKE :q OR album LIKE :q ORDER BY title COLLATE NOCASE LIMIT 200") fun search(q: String): List<Track>
 }
 
-@Database(entities = [Feed::class, Episode::class, Track::class], version = 1, exportSchema = false)
+@Database(entities = [Feed::class, Episode::class, Track::class], version = 1, exportSchema = true) // schema kept in app/schemas (checked by the build)
 abstract class LaybyDb : RoomDatabase() {
     abstract fun podcasts(): PodcastDao
     abstract fun music(): MusicDao

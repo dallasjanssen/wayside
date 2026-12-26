@@ -343,7 +343,18 @@ class TvRecordService : Service() {
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         val id = i?.getStringExtra("id")
-        goForeground()
+        if (!goForeground()) {
+            // Android 15+: the ~6 hours a day of background downloads are used up, so Android refuses to start
+            // the service in the foreground. The recording can't run: it is marked failed, and the person told.
+            if (id != null) {
+                TvRecorder.update(applicationContext, id) { it.copy(status = TvRecorder.FAILED, message = tr("Android allows about 6 hours of background recording a day and that time is used up. Open Layby to record again.")) }
+                TvRecorder.get(applicationContext, id)?.let { r ->
+                    TvHealthWorker.notify(applicationContext, "rec-$id", tr("Recording failed: %1\$s", r.title.ifBlank { r.channelName }), r.message)
+                }
+            }
+            if (active.isEmpty()) stopSelf()
+            return START_NOT_STICKY
+        }
         lastStart = startId
         if (id == null || !active.add(id)) { if (active.isEmpty()) stopSelfResult(startId); return START_NOT_STICKY }
         Thread {
@@ -375,7 +386,12 @@ class TvRecordService : Service() {
         stopSelf()
     }
 
-    private fun goForeground() {
+    /** Shows the recording notification as a foreground service; false if Android refuses (time limit used up). */
+    private fun goForeground(): Boolean = try { showForeground(); true } catch (e: Exception) {
+        app.layby.CarLog.error(this, "recording startForeground", e); false
+    }
+
+    private fun showForeground() {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("tv_rec", "Recordings", NotificationManager.IMPORTANCE_LOW))
         val names = active.mapNotNull { TvRecorder.get(this, it) }.joinToString(", ") { it.title.ifBlank { it.channelName } }

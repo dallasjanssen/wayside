@@ -101,6 +101,7 @@ object TvRepo {
         val epgUrls = ArrayList<String>()
         val loaded = ArrayList<Pair<SourceCfg, TvLoader.Result>>()
         val previous = channels
+        val renamed = HashMap<String, String>()
         for ((i, s) in sources.withIndex()) {
             val acct = try { TvSources.checkXtream(s) } catch (e: Exception) { null }
             val old = TvSources.status(c)[s.id]
@@ -119,7 +120,11 @@ object TvRepo {
                     if (keep != null && s.filterMode == "countries" && country !in keep) continue
                     val clean = Countries.cleanName(raw.name)
                     val key = Countries.keyOf(clean, country)
-                    if (keep != null && s.filterMode == "channels" && key !in keep) continue
+                    // 5.2.0-beta2: titles keep their commas; a channel saved under its old, cut title keeps its place.
+                    val oldKey = if (raw.legacyName == raw.name) key
+                        else Countries.keyOf(Countries.cleanName(raw.legacyName), Countries.detect(raw.group, raw.legacyName, raw.tvgId))
+                    if (oldKey != key) renamed[oldKey] = key
+                    if (keep != null && s.filterMode == "channels" && key !in keep && oldKey !in keep) continue
                     kept++
                     val ch = merged.getOrPut(key) { Channel(key, clean, country, Countries.cleanGroup(raw.group)) }
                     ch.groups += Countries.cleanGroup(raw.group)
@@ -151,6 +156,7 @@ object TvRepo {
         }
         if (merged.isNotEmpty()) {
             channels = merged.values.toList()
+            moveKeys(c, renamed.filterKeys { it !in merged })
             saveCache(c)
             notifyChanged()
         }
@@ -263,6 +269,25 @@ object TvRepo {
     private fun list(c: Context, k: String): List<String> = try {
         val a = JSONArray(Prefs.sp(c).getString(k, "[]")); (0 until a.length()).map { a.getString(it) }
     } catch (e: Exception) { emptyList() }
+
+    /**
+     * 5.2.0-beta2: channels whose title has commas got a longer, correct name, so a new key. Favourites, recents,
+     * folders and the chosen quality saved under the old key move to the new one (once: afterwards nothing matches).
+     */
+    private fun moveKeys(c: Context, moved: Map<String, String>) {
+        if (moved.isEmpty()) return
+        fun swap(l: List<String>) = l.map { moved[it] ?: it }.distinct()
+        list(c, "tv_fav").let { l -> if (l.any { it in moved }) putList(c, "tv_fav", swap(l)) }
+        list(c, "tv_recent").let { l -> if (l.any { it in moved }) putList(c, "tv_recent", swap(l)) }
+        val f = folders(c)
+        if (f.values.any { keys -> keys.any { it in moved } }) saveFolders(c, LinkedHashMap(f.mapValues { swap(it.value) }))
+        val sp = Prefs.sp(c); val e = sp.edit(); var changed = false
+        for ((old, new) in moved) sp.getString("tv_q_$old", null)?.let { q ->
+            if (sp.getString("tv_q_$new", null) == null) e.putString("tv_q_$new", q)
+            e.remove("tv_q_$old"); changed = true
+        }
+        if (changed) e.apply()
+    }
 
     private fun putList(c: Context, k: String, l: List<String>) = Prefs.sp(c).edit().putString(k, JSONArray(l).toString()).apply()
 
