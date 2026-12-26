@@ -124,6 +124,17 @@ class ClockDriveView(
     }
 
 
+    /** 6.0 (#51): the background fills the whole driving screen; the content starts under its top row. */
+    private var contentTop = 0
+    fun setContentTop(px: Int) {
+        if (px == contentTop) return
+        contentTop = px
+        post {
+            (row.layoutParams as? LayoutParams)?.let { it.topMargin = px; row.layoutParams = it }
+            grid?.let { g -> (g.layoutParams as? LayoutParams)?.let { it.topMargin = px; g.layoutParams = it } }
+        }
+    }
+
     /** Two columns: the music line goes under the card on the right; one column: along the bottom. */
     private fun placeMusic(right: Boolean) {
         if (musicRight == right) return
@@ -182,7 +193,7 @@ class ClockDriveView(
         gridOn = app.layby.core.ClockGrid.usesGrid(sp.getString(app.layby.core.ClockGrid.KIND_PREF, null), sp.getString(app.layby.core.ClockGrid.GRID_PREF, null))
         if (gridOn) {
             val g = grid ?: ClockGridView(context, demo = false, now = now, playPause = playPause, skip = skip).also {
-                grid = it; it.setPadding(dp(20), dp(16), dp(20), dp(16)); addView(it, LayoutParams(MATCH, MATCH))
+                grid = it; it.setPadding(dp(20), dp(16), dp(20), dp(16)); addView(it, LayoutParams(MATCH, MATCH).apply { topMargin = contentTop })
             }
             g.setLayout(app.layby.core.ClockGrid.decode(sp.getString(app.layby.core.ClockGrid.GRID_PREF, null)))
             g.visibility = VISIBLE; row.visibility = GONE; musicBar.visibility = GONE

@@ -415,7 +415,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         hideMedia()
         hideShip()
         hideGames()
-        hideTv() // no Live TV running unseen behind the home screen
+        hideTv(keepSound = true) // no Live TV running unseen behind the home screen, except as sound while driving
         rebuildHome()
         home.visibility = VISIBLE // the page keeps playing underneath
         syncAmbient()
@@ -875,7 +875,10 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     /** Leave Live TV: close its stream and bring the sidebar back if a channel had it hidden. */
-    private fun hideTv() {
+    private fun hideTv(keepSound: Boolean = false) {
+        // 6.0 (#52): driving, the home or the cockpit can cover Live TV while it keeps playing as sound only.
+        if (keepSound && isDriving && tvSoundOnly && tv.isPlaying) { tv.visibility = GONE; tvFull(false); return }
+        tvSoundOnly = false
         tv.leave(); tv.visibility = GONE
         tvFull(false)
     }
@@ -909,6 +912,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     val drivingShown: Boolean get() = isDriving
 
     fun setDriving(driving: Boolean) {
+        // 6.0 (#52): what was on screen when the car started moving, to come back to it once parked.
+        if (driving && !isDriving) afterPark = shownForPark()
         isDriving = driving
         driveMusic.setParked(!driving)
         if (driving) fillMusicRow()
@@ -931,6 +936,43 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         if (!driving && !musicOpen && !clockOpen && nothingShown()) showHome()
         // A link sent from the phone while moving opens once parked.
         if (!driving) CarController.pendingLink?.let { (u, d) -> CarController.pendingLink = null; post { open(u, d) } }
+        if (!driving) backAfterPark()
+    }
+
+    /** "tv", "web", "webfull" or null: the video on screen when the car started moving (#52). */
+    private var afterPark: String? = null
+    /** Live TV kept playing as sound only while driving (its picture comes back once parked). */
+    private var tvSoundOnly = false
+
+    private fun shownForPark(): String? {
+        if (tv.visibility == VISIBLE && tv.isPlaying) { tvSoundOnly = true; return "tv" }
+        val other = listOf(home, tv, saver, pause, lyrics, books, radio, videos, media, ship, games, mirror).any { it.visibility == VISIBLE }
+        if (other || web.url.isNullOrBlank() || web.url == "about:blank") return null
+        return if (fullscreen.visibility == VISIBLE || webFull) "webfull" else "web"
+    }
+
+    /**
+     * Parked again: back to the video that was on screen when the car started moving, the same page or channel,
+     * from where it is now (it kept playing as sound), and filling the screen if it did. Only if, while driving,
+     * nothing else was chosen than the driving screens themselves (home, cockpit, music, clock).
+     */
+    private fun backAfterPark() {
+        val was = afterPark ?: return
+        afterPark = null
+        val keptTv = tvSoundOnly
+        tvSoundOnly = false
+        val onlyDrivingScreens = listOf(saver, pause, lyrics, books, radio, videos, media, games, mirror).none { it.visibility == VISIBLE }
+        if (!onlyDrivingScreens || musicOpen || clockOpen) return
+        when (was) {
+            "tv" -> if (keptTv && tv.isPlaying) {
+                hideShip(); home.visibility = GONE; ambient.visibility = GONE
+                tv.visibility = VISIBLE; tvFull(tv.isPlayerFull)
+            }
+            "web", "webfull" -> if (tv.visibility != VISIBLE && !web.url.isNullOrBlank()) {
+                hideShip(); showWeb()
+                if (was == "webfull") postDelayed({ if (!isDriving && !webFull && fullscreen.visibility != VISIBLE) toggleFill() }, 600)
+            }
+        }
     }
 
     private var bannerShown = false
@@ -958,34 +1000,38 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
      * Spotify, YouTube Music, Amazon Music, Tidal, Deezer…): picture, progress, buttons, playlists.
      * Bottom: your music apps, to switch while driving (sound only). Video, Live TV and games wait until parked.
      */
-    private fun buildDrivingCover(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
+    private fun buildDrivingCover(): View = FrameLayout(context).apply {
         setBackgroundColor(Color.BLACK)
         isClickable = true // swallow taps so the page underneath can't be used
         visibility = GONE
-        setPadding(dp(20), dp(10), dp(20), dp(10))
-
+        // 6.0 (#51): the calm clock's background (colour, photo, moving) fills the whole driving screen, behind the
+        // top row with Home · Music · Cockpit too; its content starts under that row.
+        addView(clockDrive, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(TextClock(context).apply {
-                coverTopClock = this
-                format24Hour = "HH:mm"; format12Hour = "HH:mm"
-                textSize = 26f; setTextColor(Color.WHITE)
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, _ -> clockDrive.setContentTop(bottom + dp(8)) }
+                addView(TextClock(context).apply {
+                    coverTopClock = this
+                    format24Hour = "HH:mm"; format12Hour = "HH:mm"
+                    textSize = 26f; setTextColor(Color.WHITE)
+                })
+                addView(TextView(context).apply {
+                    coverTopNote = this
+                    text = tr("Picture hidden while driving — sound keeps playing")
+                    textSize = 12f; setTextColor(0xFF888888.toInt()); setPadding(dp(16), 0, dp(8), 0)
+                    maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                // Music · Cockpit · Clock, kept clear of the top-right corner, where Android Auto puts its own home button.
+                addView(modeSwitch().also { coverSwitch = it }, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(MODE_SWITCH_END_DP) })
             })
-            addView(TextView(context).apply {
-                coverTopNote = this
-                text = tr("Picture hidden while driving — sound keeps playing")
-                textSize = 12f; setTextColor(0xFF888888.toInt()); setPadding(dp(16), 0, dp(8), 0)
-                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            // Music · Cockpit · Clock, kept clear of the top-right corner, where Android Auto puts its own home button.
-            addView(modeSwitch().also { coverSwitch = it }, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(MODE_SWITCH_END_DP) })
-        })
-        addView(FrameLayout(context).apply {
-            addView(driveMusic, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(clockDrive, FrameLayout.LayoutParams(MATCH, MATCH))
-        }, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(8); bottomMargin = dp(8) })
-        addView(HorizontalScrollView(context).apply { musicRowBox = this; isHorizontalScrollBarEnabled = false; addView(musicRow) }, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(FrameLayout(context).apply {
+                addView(driveMusic, FrameLayout.LayoutParams(MATCH, MATCH))
+            }, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(8); bottomMargin = dp(8) })
+            addView(HorizontalScrollView(context).apply { musicRowBox = this; isHorizontalScrollBarEnabled = false; addView(musicRow) }, LinearLayout.LayoutParams(MATCH, WRAP))
+        }, FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
     // ---- 5.0: the three screens while driving (core.DriveModes) ----
@@ -1879,7 +1925,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         hideVideos()
         hideMedia()
         hideGames()
-        hideTv()
+        hideTv(keepSound = true)
         home.visibility = GONE
         ambient.visibility = GONE
         ship.visibility = VISIBLE

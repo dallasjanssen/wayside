@@ -909,6 +909,20 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
         if (onCast != null) b(R.drawable.ic_cast) { handOff(onCast) }
         if (onExternal != null) b(R.drawable.ic_open_external) { handOff(onExternal) }
         if (full) {
+            // 6.0 (#48): how the picture fits the screen, as for the sites' videos: whole picture → fill → stretch.
+            into.addView(android.widget.ImageView(c).apply {
+                setImageResource(R.drawable.ic_fill); setPadding(dp(10), dp(10), dp(10), dp(10))
+                background = rounded(0x33F0F0F5, dp(14).toFloat())
+                setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFF4EA3FF.toInt())
+                contentDescription = tr("How the video fits the screen")
+                setOnClickListener {
+                    val next = when (fitMode()) { "fit" -> "fill"; "fill" -> "stretch"; else -> "fit" }
+                    app.layby.Prefs.sp(c).edit().putString("tv_fit", next).apply()
+                    setColorFilter(if (next == "fit") Color.WHITE else 0xFF4EA3FF.toInt())
+                    contentDescription = when (next) { "fill" -> tr("Fill · edges cut"); "stretch" -> tr("Stretch"); else -> tr("Fit · whole picture") }
+                    fitVideo(); showOverlay()
+                }
+            }, LinearLayout.LayoutParams(dp(size), dp(size)).apply { setMargins(dp(5), 0, dp(5), 0) })
             if (onFullScreen != null) b(R.drawable.ic_fullscreen_exit) { setFull(false) }
             b(R.drawable.ic_close) { closePlayer() }
         } else b(R.drawable.ic_fullscreen) { setFull(true) }
@@ -1009,9 +1023,15 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
     private fun _fitVideo() {
         val bw = videoBox.width; val bh = videoBox.height
         if (bw == 0 || bh == 0 || videoW == 0 || videoH == 0) return
-        val scale = minOf(bw.toFloat() / videoW, bh.toFloat() / videoH)
+        // 6.0 (#48): in full screen the picture can also fill the screen (edges cut) or be stretched to it.
+        val how = if (mode == 2) fitMode() else "fit"
+        if (how == "stretch") { texture.layoutParams = FrameLayout.LayoutParams(bw, bh, Gravity.CENTER); return }
+        val scale = if (how == "fill") maxOf(bw.toFloat() / videoW, bh.toFloat() / videoH) else minOf(bw.toFloat() / videoW, bh.toFloat() / videoH)
         texture.layoutParams = FrameLayout.LayoutParams((videoW * scale).toInt(), (videoH * scale).toInt(), Gravity.CENTER)
     }
+
+    /** Fit (whole picture), Fill (edges cut) or Stretch, for Live TV, films and series in full screen. */
+    private fun fitMode(): String = app.layby.Prefs.sp(context).getString("tv_fit", null)?.takeIf { it in setOf("fit", "fill", "stretch") } ?: "fit"
 
     private fun refreshPanel() = guard("refreshPanel") { _refreshPanel() }
 
