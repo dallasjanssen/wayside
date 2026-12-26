@@ -96,7 +96,9 @@ final class Player: NSObject, ObservableObject, AVPlayerItemMetadataOutputPushDe
 enum Images {
     private static let cache = NSCache<NSString, UIImage>()
     static func load(_ s: String) async -> UIImage? {
-        guard !s.isEmpty, let url = URL(string: s), url.scheme == "https" || url.scheme == "http" else { return nil }
+        // Only https: plain http is blocked by iOS outside audio and video, so http logos are tried over https.
+        let https = s.hasPrefix("http://") ? "https://" + s.dropFirst(7) : s
+        guard !https.isEmpty, let url = URL(string: https), url.scheme == "https" else { return nil }
         if let c = cache.object(forKey: s as NSString) { return c }
         var r = URLRequest(url: url); r.timeoutInterval = 8
         guard let res = try? await URLSession.shared.data(for: r), let img = UIImage(data: res.0) else { return nil }
