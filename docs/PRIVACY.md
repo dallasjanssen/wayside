@@ -148,6 +148,10 @@ Some IPTV playlists also list films and series. Layby reads that list from **you
   you ask for: your country (from the phone's region setting, not your location), a genre or the words you search.
   Layby doesn't use its play or vote counters, so it isn't told which stations you listen to. The sound comes
   straight from each station's own server, like a website you open. Favourites and recent stations stay on your phone.
+- Radio covers (from 5.2.0-beta1): when a station announces the song ("Artist - Title"), Layby looks up its album cover
+  on Apple's iTunes Search, sending only that artist and title, once per song; turn it off in Settings › Radio covers.
+  For a station with no logo of its own, Layby shows the icon of the station's website through Google's favicon service,
+  which receives only the website's name. Neither is told who is listening.
 - Your sign-ins, playlists and settings stay on your phone. A settings backup is a file you save yourself.
 
 Questions: open an issue on [GitHub](https://github.com/macchinina/layby/issues).
