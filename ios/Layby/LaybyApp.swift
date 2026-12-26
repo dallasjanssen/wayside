@@ -4,9 +4,24 @@ import SwiftUI
 struct LaybyApp: App {
     var body: some Scene {
         WindowGroup {
-            PhoneRoot()
+            Root()
                 .tint(Color("AccentColor"))
                 .preferredColorScheme(.dark)
+        }
+    }
+}
+
+/// The popcorn opening once per launch, then the app.
+struct Root: View {
+    @State private var splash = true
+    var body: some View {
+        ZStack {
+            PhoneRoot()
+            if splash {
+                Splash { withAnimation(.easeInOut(duration: 0.45)) { splash = false } }
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
         }
     }
 }
