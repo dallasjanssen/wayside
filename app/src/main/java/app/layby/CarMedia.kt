@@ -52,7 +52,7 @@ object CarMedia {
         session?.let { return it }
         return MediaSession(c.applicationContext, "Layby").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { carPausedAt = 0L; val u = CarController.ui; if (u != null) u.carKey(play = true) else if (listenOwns()) Listen.setPlaying(true) else app?.let { RadioPlayer.setPlaying(it, true) } }
+                override fun onPlay() { carPausedAt = 0L; if (playIdle()) return; val u = CarController.ui; if (u != null) u.carKey(play = true) else if (listenOwns()) Listen.setPlaying(true) else app?.let { RadioPlayer.setPlaying(it, true) } }
                 override fun onPause() { carPaused(); val u = CarController.ui; if (u != null) u.carKey(play = false) else { RadioPlayer.pause(); Listen.pause() } }
                 override fun onStop() { carPaused(); val u = CarController.ui; if (u != null) u.carKey(play = false) else { RadioPlayer.pause(); Listen.pause() } }
                 // Some cars' mute button pauses on the first press but sends only a "mute" key on the second
@@ -97,8 +97,31 @@ object CarMedia {
         lastPlaying = false; last = null; art = null; artFor = null
     }
 
-    private fun setState(n: NowInfo) {
+    /** Nothing of Layby's is playing: the card shows the last radio station (▶ plays it), else Layby itself, never an empty grey card. */
+    @Volatile private var idleStation: Radio.Station? = null
+    private fun idle(n: NowInfo): NowInfo {
+        if (n.title.isNotBlank()) { idleStation = null; return n }
+        val c = app ?: return n
+        val st = try { Radio.last(c) ?: Radio.favourites(c).firstOrNull() } catch (_: Exception) { null }
+        idleStation = st
+        return if (st != null) NowInfo(false, st.name, tr("Radio · press ▶ to listen"), st.logo.ifBlank { null })
+        else NowInfo(false, appName(c), tr("Nothing playing"))
+    }
+    private fun appName(c: Context) = try { c.applicationInfo.loadLabel(c.packageManager).toString() } catch (_: Exception) { "Layby" }
+
+    /** ▶ on the card while idle: start the last station (on the car screen if it's open). */
+    private fun playIdle(): Boolean {
+        val c = app ?: return false
+        val st = idleStation ?: return false
+        if (lastPlaying) return false
+        val u = CarController.ui
+        if (u != null) u.playRadio(st) else RadioPlayer.play(c, st)
+        return true
+    }
+
+    private fun setState(raw: NowInfo) {
         val s = session ?: return
+        val n = idle(raw)
         val prev = last
         val sameItem = n.sameItem(prev)
         // Progress the car can't work out by itself: a jump (seek) or a change of play/pause.
@@ -130,7 +153,7 @@ object CarMedia {
             .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, n.subtitle.ifBlank { "Layby" })
             .putString(MediaMetadata.METADATA_KEY_ALBUM, "Layby")
         if (n.durationMs > 0) b.putLong(MediaMetadata.METADATA_KEY_DURATION, n.durationMs)
-        val a = art?.takeIf { n.sameItem(artFor) }
+        val a = art?.takeIf { n.sameItem(artFor) } ?: appIcon()
         if (a != null) {
             b.putBitmap(MediaMetadata.METADATA_KEY_ART, a)
             b.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, a)
@@ -138,6 +161,15 @@ object CarMedia {
         }
         try { s.setMetadata(b.build()) } catch (_: Exception) {}
     }
+
+    /** The app's own icon, for items without a picture of their own (the card is never left grey). */
+    private var icon: android.graphics.Bitmap? = null
+    private fun appIcon(): android.graphics.Bitmap? = icon ?: try {
+        val c = app ?: return null
+        val d = c.packageManager.getApplicationIcon(c.packageName)
+        val b = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(b); d.setBounds(0, 0, 256, 256); d.draw(cv); icon = b; b
+    } catch (_: Exception) { null }
 
     /** The item's picture: a poster, logo or cover from the web, or a phone video's thumbnail. Sent once it's here. */
     private fun loadArt(n: NowInfo) {

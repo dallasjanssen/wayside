@@ -1367,19 +1367,20 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         // category icon on a card, the same tiles as the phone's launchpad.
         val cols = (width / dp(150)).coerceIn(3, 8)
         val sections = LinkedHashMap<String, MutableList<View>>()
-        listOf(tr("Live TV"), tr("Radio"), tr("Listen"), tr("Streaming"), tr("My media"), tr("Games"), tr("Extras"), tr("Phone")).forEach { sections[it] = ArrayList() }
+        listOf(tr("Live TV"), tr("Listen"), tr("Streaming"), tr("My media"), tr("Games"), tr("Extras"), tr("Phone")).forEach { sections[it] = ArrayList() }
         Tiles.visible(c).filter { t -> homeFamily == null || app.layby.core.Features.familyOf(t.key) == homeFamily }.forEach { t ->
             val sec = when {
                 t.key == "b:tv" || t.key == "b:vod" -> tr("Live TV")
-                t.key == "b:radio" -> tr("Radio")
-                t.key == "b:podcasts" || t.key == "b:music" || t.key == "b:books" -> tr("Listen")
+                // Radio sits under Listen with podcasts, music and books (Matteo, 26 Dec 2026).
+                t.key == "b:radio" || t.key == "b:podcasts" || t.key == "b:music" || t.key == "b:books" -> tr("Listen")
                 t.key.startsWith("s:") -> tr("Streaming")
                 t.key == "b:media" -> tr("My media")
                 t.key == "b:games" || t.key == "b:retro" -> tr("Games")
                 t.key == "b:spaceship" || t.key == "b:saver" || t.key == "b:pause" -> tr("Extras")
                 else -> tr("Phone")
             }
-            sections[sec]?.add(homeTile(t, hp))
+            val tile = homeTile(t, hp)
+            if (t.key == "b:radio") sections[sec]?.add(0, tile) else sections[sec]?.add(tile) // radio first in Listen
         }
         sections.forEach { (title, tiles) ->
             if (tiles.isEmpty()) return@forEach
