@@ -29,8 +29,11 @@ final class Player: NSObject, ObservableObject, AVPlayerItemMetadataOutputPushDe
 
     func play(_ s: Station) {
         guard let url = URL(string: s.url) else { return }
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        // Off the main thread: activating the audio session can take a moment.
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
         let item = AVPlayerItem(url: url)
         let out = AVPlayerItemMetadataOutput(identifiers: nil)
         out.setDelegate(self, queue: .main)
