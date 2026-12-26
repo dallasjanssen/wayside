@@ -252,15 +252,29 @@ object Premium {
     const val FOREVER_UNTIL = 1798758000000L // 2027-01-01 00:00 Europe/Rome
     fun lastDaysForever(c: Context) = !unlocked(c) && !timeBased(c) && System.currentTimeMillis() < FOREVER_UNTIL
 
-    /** Once, on the phone: buy before 1 January and Premium is yours for good. */
+    /** Premium is changing in Layby 6.0 (plans by the month or year). Before the switch (no offers yet). */
+    fun changing(c: Context) = offers(c).isEmpty()
+
+    /**
+     * Once, on the phone: Premium is changing. Owners hear that theirs stays for life; the others, until 1 January,
+     * that buying now makes it theirs for life too.
+     */
     fun lastDaysNotice(c: Context) {
-        if (!lastDaysForever(c)) return
+        if (!changing(c)) return
         val sp = Prefs.sp(c)
+        if (forever(c)) {
+            if (sp.getBoolean("premium_owner_notice", false)) return
+            sp.edit().putBoolean("premium_owner_notice", true).apply()
+            notify(c, tr("Layby Premium is changing"),
+                tr("You already have Premium: it stays yours for life, nothing changes for you. Layby 6.0 brings monthly and yearly plans for new users."))
+            return
+        }
+        if (!lastDaysForever(c)) return
         if (sp.getBoolean("premium_forever_notice", false)) return
         if (System.currentTimeMillis() - sp.getLong("premium_first_open", System.currentTimeMillis()) < 86_400_000L) return // not on the first day
         sp.edit().putBoolean("premium_forever_notice", true).apply()
-        notify(c, tr("Premium for good: until 31 December"),
-            tr("Buy Layby Premium before 1 January and it's yours for good, €5 once. From 1 January, Premium is 1 month, 12 months or monthly."))
+        notify(c, tr("Layby Premium is changing"),
+            tr("Layby 6.0 brings monthly and yearly plans. Buy Premium before 1 January and it's yours for life, €5 once. If you already have Premium, you keep it for life."))
     }
 
     /** "€5 once, or free with 2 friends", or from the switch "From €3 a month, or free with 2 friends". */
@@ -306,7 +320,7 @@ object Premium {
     fun hideCard(c: Context) { Prefs.sp(c).edit().putLong("premium_card_hidden_until", System.currentTimeMillis() + 30 * 86_400_000L).apply() }
     /** One line for the card, changing by day. */
     fun cardLine(c: Context? = null): String {
-        if (c != null && lastDaysForever(c)) return tr("Premium for good, only until 31 December")
+        if (c != null && lastDaysForever(c)) return tr("Premium for life, only until 31 December")
         val lines = listOf(tr("All games on the car, every day"), tr("Every cockpit look, F1 included"), tr("Lyrics and music videos for your songs"), tr("Invite 2 friends and Premium is free"))
         return lines[((System.currentTimeMillis() / 86_400_000L) % lines.size).toInt()]
     }
