@@ -207,6 +207,11 @@ class HelpActivity : AppCompatActivity() {
                 else -> tr("Automatic · follows the car (its lights), else sunset where you are") },
             { Night.setMode(this, (nm + 1) % 3); render() },
             u.pill(when (nm) { Night.NIGHT -> tr("Night"); Night.DAY -> tr("Day"); else -> tr("Auto") }, PhoneUi.BLUE, filled = true) { Night.setMode(this, (nm + 1) % 3); render() }))
+        val br = Night.brightness(this)
+        val brName = when (br) { 0 -> tr("Dimmer"); 1 -> tr("Normal"); 2 -> tr("Brighter"); else -> tr("Not dimmed") }
+        u.addRow(st, u.row(u.icon(emoji = "🔆"), tr("Brightness at night"),
+            tr("How much Layby's own screens dim when the car is in night mode (garages and carports too)"), { Night.setBrightness(this, (br + 1) % 4); render() },
+            u.pill(brName, PhoneUi.BLUE, filled = true) { Night.setBrightness(this, (br + 1) % 4); render() }))
         val miles = Prefs.miles(this)
         val hap = Haptics.on(this)
         u.addRow(st, u.row(u.icon(emoji = "📳"), tr("Vibration on the phone"),

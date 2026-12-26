@@ -222,6 +222,47 @@ object Premium {
         try { nm.notify(42, n) } catch (_: SecurityException) {}
     }
 
+    // ---------- 5.2: three streaming services free, all of them with Premium ----------
+
+    /** From this day (1 Feb 2027) a phone without Premium opens only its first 3 streaming services. */
+    const val STREAMING_LIMIT_FROM = 1801436400000L // 2027-02-01 00:00 Europe/Rome
+    const val FREE_STREAMING = 3
+
+    /** The streaming services that stay free: the first 3 shown on the car, in the order chosen on the phone. */
+    fun freeSites(c: Context): List<Site> {
+        val sites = Sites.load(c)
+        val order = Tiles.visible(c).filter { it.key.startsWith("s:") }.map { it.key.removePrefix("s:") }
+        return order.mapNotNull { u -> sites.firstOrNull { it.url == u } }.take(FREE_STREAMING)
+    }
+
+    /** May this phone open [site]? Always with Premium, and for everyone before the limit starts. */
+    fun siteAllowed(c: Context, site: Site): Boolean =
+        unlocked(c) || System.currentTimeMillis() < STREAMING_LIMIT_FROM || freeSites(c).any { it.url == site.url }
+
+    /** How many saved streaming services need Premium (0 before the limit or with Premium). */
+    fun sitesLockedCount(c: Context): Int {
+        if (unlocked(c)) return 0
+        val shown = Tiles.visible(c).count { it.key.startsWith("s:") }
+        return (shown - FREE_STREAMING).coerceAtLeast(0)
+    }
+
+    // ---------- the last days of Premium for good (until 31 Dec 2026) ----------
+
+    /** Premium for good is sold until the end of 2026; from 1 January it is 1 month, 12 months or monthly. */
+    const val FOREVER_UNTIL = 1798758000000L // 2027-01-01 00:00 Europe/Rome
+    fun lastDaysForever(c: Context) = !unlocked(c) && !timeBased(c) && System.currentTimeMillis() < FOREVER_UNTIL
+
+    /** Once, on the phone: buy before 1 January and Premium is yours for good. */
+    fun lastDaysNotice(c: Context) {
+        if (!lastDaysForever(c)) return
+        val sp = Prefs.sp(c)
+        if (sp.getBoolean("premium_forever_notice", false)) return
+        if (System.currentTimeMillis() - sp.getLong("premium_first_open", System.currentTimeMillis()) < 86_400_000L) return // not on the first day
+        sp.edit().putBoolean("premium_forever_notice", true).apply()
+        notify(c, tr("Premium for good: until 31 December"),
+            tr("Buy Layby Premium before 1 January and it's yours for good, €5 once. From 1 January, Premium is 1 month, 12 months or monthly."))
+    }
+
     /** "€5 once, or free with 2 friends", or from the switch "From €3 a month, or free with 2 friends". */
     fun shortOffer(c: Context): String = monthPrice(c)?.let { tr("From %1\$s a month, or free with 2 friends", it) } ?: tr("€5 once, or free with 2 friends")
 
@@ -264,7 +305,8 @@ object Premium {
     }
     fun hideCard(c: Context) { Prefs.sp(c).edit().putLong("premium_card_hidden_until", System.currentTimeMillis() + 30 * 86_400_000L).apply() }
     /** One line for the card, changing by day. */
-    fun cardLine(): String {
+    fun cardLine(c: Context? = null): String {
+        if (c != null && lastDaysForever(c)) return tr("Premium for good, only until 31 December")
         val lines = listOf(tr("All games on the car, every day"), tr("Every cockpit look, F1 included"), tr("Lyrics and music videos for your songs"), tr("Invite 2 friends and Premium is free"))
         return lines[((System.currentTimeMillis() / 86_400_000L) % lines.size).toInt()]
     }

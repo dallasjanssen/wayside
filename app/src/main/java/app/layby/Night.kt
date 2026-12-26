@@ -17,6 +17,12 @@ import kotlin.math.sin
 object Night {
     const val AUTO = 0; const val DAY = 1; const val NIGHT = 2
 
+    /** How bright Layby's own screens stay at night (5.2): 0 dimmer, 1 as before 5.2, 2 brighter (default), 3 not dimmed. */
+    fun brightness(c: Context): Int = Prefs.sp(c).getInt("night_brightness", 2)
+    fun setBrightness(c: Context, b: Int) { Prefs.sp(c).edit().putInt("night_brightness", b.coerceIn(0, 3)).apply(); listeners.forEach { try { it() } catch (_: Exception) {} } }
+    /** The scale for red, green and blue at night; 1 = no dimming. Pure, for tests. */
+    fun scaleFor(level: Int): Float = when (level) { 0 -> 0.55f; 1 -> 0.68f; 2 -> 0.85f; else -> 1f }
+
     fun mode(c: Context): Int = Prefs.sp(c).getInt("night_mode", AUTO)
     fun setMode(c: Context, m: Int) { Prefs.sp(c).edit().putInt("night_mode", m).apply(); listeners.forEach { it() } }
 

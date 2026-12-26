@@ -1800,5 +1800,19 @@
  "Your settings are kept. Tap to renew whenever you like.": "你的设置会保留。随时点按即可续订。",
  "Radio covers": "电台封面",
  "The album cover of the song on the radio, found by its title on Apple's iTunes": "电台正在播放歌曲的专辑封面，按歌名在 Apple 的 iTunes 中查找",
- "Radio · press ▶ to listen": "电台 · 按 ▶ 收听"
+ "Radio · press ▶ to listen": "电台 · 按 ▶ 收听",
+ "Brighter": "更亮",
+ "Brightness at night": "夜间亮度",
+ "Buy Layby Premium before 1 January and it's yours for good, €5 once. From 1 January, Premium is 1 month, 12 months or monthly.": "在 1 月 1 日前购买 Layby Premium，即可永久拥有，一次 5 €。从 1 月 1 日起，Premium 将改为 1 个月、12 个月或按月。",
+ "Dimmer": "更暗",
+ "How much Layby's own screens dim when the car is in night mode (garages and carports too)": "汽车处于夜间模式时 Layby 界面变暗的程度（在车库和车棚下也是）",
+ "Normal": "正常",
+ "Not dimmed": "不变暗",
+ "Premium for good, only until 31 December": "永久 Premium，仅限 12 月 31 日前",
+ "Premium for good: until 31 December": "永久 Premium：截至 12 月 31 日",
+ "Streaming service · Premium": "流媒体服务 · Premium",
+ "Streaming service · free": "流媒体服务 · 免费",
+ "Until 31 December, Premium is €5 once and yours for good. From 1 January it becomes 1 month, 12 months or monthly, and what you bought before stays yours.": "12 月 31 日前，Premium 一次 5 €，永久归你。从 1 月 1 日起改为 1 个月、12 个月或按月，之前购买的仍然归你。",
+ "Up to 3 streaming services are free: %1$s. Premium opens all of them. To change which 3, put them at the top on your phone in Layby › Car screen tiles.": "最多 3 个流媒体服务免费：%1$s。Premium 可打开全部。要选择哪 3 个，请在手机上的 Layby › 车机屏幕磁贴中把它们放到最上面。",
+ "Without Premium, from 1 February the first 3 streaming services in this list stay free on the car; Premium opens all of them. Move the 3 you use most to the top.": "没有 Premium 时，从 2 月 1 日起，此列表中的前 3 个流媒体服务在车上仍然免费；Premium 可打开全部。把你最常用的 3 个放到最上面。"
 }

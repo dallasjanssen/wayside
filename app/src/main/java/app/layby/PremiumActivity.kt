@@ -72,7 +72,8 @@ class PremiumActivity : AppCompatActivity() {
                 }
                 page.addView(u.note(tr("Card or PayPal on Ko-fi. Your code arrives by email within a few minutes (check spam too). Codes add up: if Premium is still on, the new time starts when the old one ends, plus 3 bonus days on 1 month or a bonus month on 12 months. The monthly membership renews by itself; cancel it any time on Ko-fi.")))
             } else {
-                if (intent.getBooleanExtra("thanks", false)) page.addView(u.note(tr("Thank you for using Layby! Premium is €5 once, or free if 2 friends join with your invite code.")))
+                if (Premium.lastDaysForever(this)) page.addView(u.note(tr("Until 31 December, Premium is €5 once and yours for good. From 1 January it becomes 1 month, 12 months or monthly, and what you bought before stays yours.")))
+                else if (intent.getBooleanExtra("thanks", false)) page.addView(u.note(tr("Thank you for using Layby! Premium is €5 once, or free if 2 friends join with your invite code.")))
                 page.addView(u.section(tr("1 · Buy Premium · €5")))
                 page.addView(u.bigButton(tr("Buy on Ko-fi · €5")) {
                     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Premium.KOFI_SHOP))) } catch (_: Exception) {}

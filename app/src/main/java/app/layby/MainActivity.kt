@@ -348,7 +348,7 @@ class MainActivity : AppCompatActivity() {
         if (!Premium.unlocked(this)) {
             val card = u.card()
             u.addRow(card, u.row(u.icon(res = R.drawable.ms_rocket, bg = PhoneUi.GREEN), tr("Layby Premium"),
-                Premium.cardLine() + " · " + Premium.shortOffer(this),
+                Premium.cardLine(this) + " · " + Premium.shortOffer(this),
                 { startActivity(Intent(this, PremiumActivity::class.java)) },
                 u.pill(tr("Get it"), PhoneUi.GREEN, filled = true) { startActivity(Intent(this, PremiumActivity::class.java)) }))
             list.addView(card, u.lp(12))
@@ -459,6 +459,11 @@ class MainActivity : AppCompatActivity() {
                 else -> tr("Automatic · follows the car (its lights), else sunset where you are") },
             { Night.setMode(this, (nm + 1) % 3); render() },
             u.pill(when (nm) { Night.NIGHT -> tr("Night"); Night.DAY -> tr("Day"); else -> tr("Auto") }, PhoneUi.BLUE, filled = true) { Night.setMode(this, (nm + 1) % 3); render() }))
+        val br = Night.brightness(this)
+        val brName = when (br) { 0 -> tr("Dimmer"); 1 -> tr("Normal"); 2 -> tr("Brighter"); else -> tr("Not dimmed") }
+        u.addRow(scr, u.row(u.icon(emoji = "🔆"), tr("Brightness at night"),
+            tr("How much Layby's own screens dim when the car is in night mode (garages and carports too)"), { Night.setBrightness(this, (br + 1) % 4); render() },
+            u.pill(brName, PhoneUi.BLUE, filled = true) { Night.setBrightness(this, (br + 1) % 4); render() }))
         val claim = Prefs.sp(this).getBoolean("cluster_claim", false)
         val cl = Cluster.wanted(this)
         u.addRow(scr, u.row(u.icon(res = R.drawable.ms_rocket, bg = if (Cluster.active) PhoneUi.GREEN else 0xFF37474F.toInt()), tr("Screen behind the steering wheel"),

@@ -27,8 +27,11 @@ class TilesActivity : AppCompatActivity() {
         val hidden = Tiles.hidden(this)
         col.addView(u.note(tr("Top of the list = first tile on the car. Streaming services and phone apps are removed from their own screens; ") +
             tr("built-in tiles can be hidden here. Changes show the next time the car's home screen opens.")))
+        if (!Premium.unlocked(this)) col.addView(u.note(tr("Without Premium, from 1 February the first 3 streaming services in this list stay free on the car; Premium opens all of them. Move the 3 you use most to the top.")))
         col.addView(u.section(tr("Order")))
         val c = u.card()
+        val free = Premium.freeSites(this).map { "s:" + it.url }.toSet()
+        val limited = !Premium.unlocked(this)
         val full = Tiles.all(this).map { it.key }
         // the arrows swap with the next tile shown here (tiles of sections turned off are skipped)
         fun moveTo(t: Tiles.Tile, n: Tiles.Tile?) { if (n != null) Tiles.move(this, t.key, full.indexOf(n.key) - full.indexOf(t.key)); render() }
@@ -41,7 +44,8 @@ class TilesActivity : AppCompatActivity() {
             if (t.builtIn) pills += u.pill(if (off) tr("Hidden") else tr("Shown"), if (off) PhoneUi.MUTED else PhoneUi.GREEN, filled = !off) {
                 Tiles.setHidden(this, t.key, !off); render()
             }
-            u.addRow(c, u.row(u.icon(res = emoji(t)), t.label, kind(t), null, *pills.toTypedArray()).apply { alpha = if (off) 0.55f else 1f })
+            val sub = if (limited && t.key.startsWith("s:") && !off) (if (t.key in free) tr("Streaming service · free") else tr("Streaming service · Premium")) else kind(t)
+            u.addRow(c, u.row(u.icon(res = emoji(t)), t.label, sub, null, *pills.toTypedArray()).apply { alpha = if (off) 0.55f else 1f })
         }
         col.addView(c)
         col.addView(u.space(12))

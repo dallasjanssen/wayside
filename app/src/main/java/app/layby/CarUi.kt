@@ -235,10 +235,12 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     fun setNight(on: Boolean) {
         if (night == on) return
         night = on
-        val paint = if (on) android.graphics.Paint().apply {
+        // How much dimmer: Help & settings › Brightness at night (5.2). "Not dimmed" keeps only the night colours.
+        val k = Night.scaleFor(Night.brightness(context))
+        val paint = if (on && k < 1f) android.graphics.Paint().apply {
             colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
-                setSaturation(0.8f)
-                postConcat(android.graphics.ColorMatrix().apply { setScale(0.68f, 0.66f, 0.62f, 1f) }) // dimmer, a touch warmer
+                setSaturation(0.8f + 0.2f * (k - 0.55f) / 0.45f)
+                postConcat(android.graphics.ColorMatrix().apply { setScale(k, k * 0.97f, k * 0.91f, 1f) }) // dimmer, a touch warmer
             })
         } else null
         listOf(home, sidebar, webBar, cover, books, radio, lyrics, ambient).forEach { v ->
@@ -284,6 +286,16 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     fun open(url: String, desktopMode: Boolean) {
         if (sectionOff("x:streaming") && Sites.forUrl(context, url) != null) { showHome(); return } // Streaming turned off in Sections
+        // 5.2: without Premium, from 1 Feb 2027 the first 3 streaming services stay free; the others ask for Premium.
+        Sites.forUrl(context, url)?.let { site ->
+            if (!Premium.siteAllowed(context, site)) {
+                showGames(force = true)
+                games.showLocked(tr("Up to 3 streaming services are free: %1\$s. Premium opens all of them. To change which 3, put them at the top on your phone in Layby › Car screen tiles.",
+                    Premium.freeSites(context).joinToString(", ") { it.name }), site.name)
+                Premium.askOnPhone(context)
+                return
+            }
+        }
         lastOwn = null // something new takes over the players
         Stats.track(context, "service_open", mapOf("service" to Stats.serviceName(url)))
         exitFullscreen()
