@@ -175,7 +175,8 @@ class CarHubWebClient(onGone: ((String?) -> Unit)? = null) : SafeWebClient(onGon
         // Every new page, not only the first one, goes without the in-app-browser header (see WebSetup.load).
         // Redirects carry the headers of the page that started them; only plain links and GET forms are redone.
         if (!request.isRedirect && request.method.equals("GET", ignoreCase = true)) {
-            val headers = HashMap<String, String>(request.requestHeaders)
+            // Huawei's HwWebview passes null headers (crash on 5.0.0, 26 Dec 2026): start from an empty map.
+            val headers = HashMap<String, String>(request.requestHeaders ?: emptyMap())
             headers["X-Requested-With"] = ""
             headers.putAll(WebSetup.languageHeader())
             view.url?.let { headers["Referer"] = it }
