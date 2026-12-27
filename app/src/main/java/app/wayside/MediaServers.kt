@@ -124,12 +124,12 @@ object MediaServers {
     }
 
     fun imageUrl(s: Server, it: Item, height: Int = 360): String? =
-        if (it.imageTag == null) null else "${s.url}/Items/${it.id}/Images/Primary?maxHeight=$height&quality=85&tag=${it.imageTag}&api_key=${s.token}"
+        if (it.imageTag == null) null else "${s.url}/Items/${it.id}/Images/Primary?maxHeight=$height&quality=85&tag=${it.imageTag}&ApiKey=${s.token}"
 
     /** A wide picture for the home's row: an episode's own still, else the film's backdrop. Null = use the poster. */
     fun wideImageUrl(s: Server, it: Item): String? = when {
         it.type == "Episode" -> null
-        else -> "${s.url}/Items/${it.id}/Images/Backdrop?maxWidth=480&quality=80&api_key=${s.token}"
+        else -> "${s.url}/Items/${it.id}/Images/Backdrop?maxWidth=480&quality=80&ApiKey=${s.token}"
     }
 
     /** What the player opens: the file as it is, or a lighter version the server makes on the way ([session] set). */
@@ -158,7 +158,7 @@ object MediaServers {
 
     /** HLS in H.264 with stereo AAC: every phone plays it. H.264 that already fits is passed on without converting. */
     internal fun hlsUrl(base: String, id: String, token: String, device: String, session: String, kbps: Int): String =
-        "$base/Videos/$id/master.m3u8?MediaSourceId=$id&api_key=$token&DeviceId=$device&PlaySessionId=$session" +
+        "$base/Videos/$id/master.m3u8?MediaSourceId=$id&ApiKey=$token&DeviceId=$device&PlaySessionId=$session" +
             "&VideoCodec=h264&AudioCodec=aac&TranscodingMaxAudioChannels=2&SegmentContainer=ts" +
             "&VideoBitrate=${(kbps - 192) * 1000}&AudioBitrate=192000&MaxWidth=${if (kbps >= 8000) 1920 else 1280}"
 
@@ -170,8 +170,8 @@ object MediaServers {
 
     /** The file as it is, which the phone's player opens directly. */
     private fun streamUrl(s: Server, it: Item): String =
-        if (it.mediaType == "Audio" || it.type == "Audio") "${s.url}/Audio/${it.id}/stream?static=true&api_key=${s.token}"
-        else "${s.url}/Videos/${it.id}/stream?static=true&api_key=${s.token}"
+        if (it.mediaType == "Audio" || it.type == "Audio") "${s.url}/Audio/${it.id}/stream?static=true&ApiKey=${s.token}"
+        else "${s.url}/Videos/${it.id}/stream?static=true&ApiKey=${s.token}"
 
     // ---- telling the server what's playing, so "continue watching" stays in step on your TV too ----
     fun reportStart(c: Context, s: Server, id: String, posMs: Long, session: String? = null) = report(c, s, "/Sessions/Playing", id, posMs, false, session)

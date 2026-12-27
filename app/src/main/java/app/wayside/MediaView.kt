@@ -33,7 +33,11 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
         playerOrNull = p; playerView.player = p; MediaAudio.explainSilence(p, playerView)
         p.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { report(paused = !isPlaying) }
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) { convert() }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                // Converting didn't help, or can't be tried: say so, instead of leaving a black screen.
+                if (session() == null && queue.getOrNull(queueIndex)?.let { MediaServers.canTranscode(it) } == true) convert()
+                else android.widget.Toast.makeText(context, tr("Couldn't play this: %1\$s", error.errorCodeName), android.widget.Toast.LENGTH_LONG).show()
+            }
             // A picture whose only soundtracks this phone can't decode (Dolby, DTS): converted, instead of playing silently.
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 val sound = tracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
