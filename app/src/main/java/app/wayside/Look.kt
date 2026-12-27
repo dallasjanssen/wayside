@@ -56,6 +56,7 @@ object Look {
         key == "b:music" -> TileLook(tr("My music"), R.drawable.ms_music, MUSIC)
         key == "b:spaceship" -> TileLook(tr("Cockpit"), R.drawable.ms_rocket, COCKPIT, drivingOk = true)
         key == "b:media" -> TileLook(tr("My media"), R.drawable.ms_folder, MEDIA)
+        key == "b:web" -> TileLook(tr("Web browser"), R.drawable.ms_web, STREAM)
         key == "b:books" -> TileLook(tr("Books"), R.drawable.ms_book, BOOKS)
         key == "b:saver" -> TileLook(tr("Screensaver"), R.drawable.ms_landscape, SAVER)
         key == "b:pause" -> TileLook(tr("Break"), R.drawable.ms_timer, BOOKS)

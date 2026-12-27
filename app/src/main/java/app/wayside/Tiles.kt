@@ -15,7 +15,7 @@ object Tiles {
     class Tile(val key: String, val label: String, val builtIn: Boolean)
 
     /** First on the home, then your sites, then the rest: the order until you change it. */
-    private val FIRST = listOf("b:tv" to "Live TV", "b:media" to "My media")
+    private val FIRST = listOf("b:tv" to "Live TV", "b:media" to "My media", "b:web" to "Web browser")
     private val REST = listOf("b:videos" to "Phone videos", "b:music" to "My music", "b:books" to "Books", "b:remoteplay" to "Phone screen",
         "b:spaceship" to "Spaceship mode", "b:saver" to "Screensaver", "b:pause" to "Break")
 

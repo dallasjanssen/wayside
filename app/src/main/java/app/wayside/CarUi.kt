@@ -337,6 +337,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             key == "b:saver" -> showSaver()
             key == "b:pause" -> showPause()
             key == "b:books" -> showBooks()
+            key == "b:web" -> open("https://www.google.com", false)
             key == "b:music" -> showTunes()
             key == "b:videos" -> showVideos()
             key == "b:remoteplay" -> showMirror()

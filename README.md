@@ -10,6 +10,7 @@ Live TV, Jellyfin and your streaming services on the Android Auto screen, for wh
 
 - **Live TV** from your own M3U or Xtream playlists, with a guide, favorites and recording
 - **My media**: your Jellyfin library, with a lighter version on mobile data
+- **A web browser** tile: search or type any address on the car screen
 - **Streaming services** as tiles that open each service's own website. Any site can be added, with its own location and privacy settings
 - **Continue watching**: your streaming sites and Jellyfin in one row
 - **A Home Assistant button** for a garage or door, parked or driving. See [docs/GARAGE.md](docs/GARAGE.md)
