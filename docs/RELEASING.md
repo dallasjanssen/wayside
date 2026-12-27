@@ -22,7 +22,7 @@ For each release:
 ```bash
 git remote add upstream https://github.com/macchinina/layby
 git fetch upstream --tags
-tools/upstream.sh v5.0.0 v5.1.0    # the release this is based on, then the newer one
+tools/upstream.sh v5.0.0 NEWER_TAG    # the release this is based on, then the newer one
 ```
 
 It renames both versions first, so only real changes can conflict. This app is based on `v5.0.0`.
