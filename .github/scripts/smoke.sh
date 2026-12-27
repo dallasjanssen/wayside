@@ -12,7 +12,7 @@ a logcat -c
 fail=0
 check() {
   local what="$1"
-  sleep 12
+  sleep 8
   if ! a shell pidof "$PKG" >/dev/null; then echo "::error::Wayside is not running after opening $what"; fail=1; fi
   if a logcat -d -b crash | grep -q "$PKG"; then echo "::error::Wayside crashed after opening $what"; fail=1; fi
 }
@@ -35,7 +35,7 @@ check "a second start"
 a shell am force-stop "$PKG"
 a logcat -c
 a shell am start -n "$PKG/app.wayside.CarSelfTestActivity" >/dev/null
-sleep 10
+sleep 7
 if a logcat -d -b crash | grep -q "$PKG"; then echo "::error::The car screen crashed while being built"; fail=1; fi
 if ! a logcat -d -s WaysideCarTest:I | grep -q "WaysideCarTest: OK"; then echo "::error::The car screen did not report OK"; a logcat -d -s WaysideCarTest:* | tail -20; fail=1; fi
 # "Fix with Shizuku" (Android 15+): run the app's own command with a computer's rights (what Shizuku gives), tap Update,

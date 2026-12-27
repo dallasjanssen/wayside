@@ -3,8 +3,14 @@ on:
   push:
     branches: [wayside]
     tags: ['wayside-*']
+    paths-ignore: ['**.md']
   pull_request:
   workflow_dispatch:
+
+# A newer push replaces the check still running for the older one. Releases are never cancelled.
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
   contents: write
@@ -53,9 +59,14 @@ jobs:
         with: { name: Wayside-apk, path: 'Wayside*.apk' }
 
   # Opens the APK on real Android systems (emulators, Android 15 and 11) and fails if Wayside closes. A release is published
-  # only after this passes.
+  # only after this passes. An ordinary push only compiles and runs the unit tests.
   smoke:
     needs: build
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/wayside-')
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ android: 15, api: 35 }, { android: 11, api: 30 }]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -66,19 +77,10 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Start Wayside on Android 15
+      - name: Start Wayside on Android ${{ matrix.android }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash .github/scripts/smoke.sh
-      - name: Start Wayside on Android 11
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -89,6 +91,11 @@ jobs:
   grid:
     needs: build
     if: github.event_name == 'workflow_dispatch'
+    # Three emulators at once, each with a third of the sizes; the first also takes the pictures of the main screens.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -107,13 +114,13 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash .github/scripts/grid.sh
+          script: PART=${{ matrix.part }} PARTS=3 bash .github/scripts/grid.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: car-screens, path: grid/ }
+        with: { name: 'car-screens-${{ matrix.part }}', path: grid/ }
       # The same pictures on the "pictures" branch (one commit, replaced each run), so they can be opened without a download.
       - name: Save the pictures
-        if: always()
+        if: always() && matrix.part == 0
         run: |
           sha=$(git rev-parse --short HEAD)
           cp -r grid /tmp/grid

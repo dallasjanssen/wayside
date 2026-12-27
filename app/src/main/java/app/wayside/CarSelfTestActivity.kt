@@ -70,7 +70,7 @@ class CarSelfTestActivity : Activity() {
             try { p.uiOrNull?.destroy() } catch (_: Throwable) {} // its pages and players, like a real car session's end
             try { p.dismiss() } catch (_: Throwable) {}
             vd.release(); reader.close(); finish()
-        }, if (name == null) 4000 else if (scene != null) 7000 else 5000)
+        }, if (name == null) 4000 else if (scene != null) 5500 else 3500)
     }
 
     private fun grid(name: String, ui: CarUi?, w: Int, h: Int, dpi: Int, reader: ImageReader) {
