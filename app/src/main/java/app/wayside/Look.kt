@@ -43,8 +43,15 @@ object Look {
     }
 
 
-    private val PLAIN = Hue(0xFF2B3039.toInt(), 0xFFF3F4F6.toInt(), 0xFF2B3039.toInt(), 0xFFF3F4F6.toInt())
-    val TV = PLAIN; val STREAM = PLAIN; val MEDIA = PLAIN; val PHONE = PLAIN
+    private fun hue(bg: Long, fg: Long) = Hue(bg.toInt(), fg.toInt(), bg.toInt(), fg.toInt())
+    /** Sites and phone apps bring their own coloured icons; Wayside's own parts each get a colour to tell them apart. */
+    private val PLAIN = hue(0xFF2B3039, 0xFFF3F4F6)
+    val TV = hue(0xFF4D1F27, 0xFFFF8F8F)
+    val STREAM = PLAIN
+    val MEDIA = hue(0xFF35244F, 0xFFC9A7FF)
+    val WEB = hue(0xFF17324F, 0xFF8CC8FF)
+    val VIDEOS = hue(0xFF46340F, 0xFFFFC659)
+    val PHONE = hue(0xFF143F2F, 0xFF6FE0AE)
 
     /** What a home tile looks like. */
     class TileLook(val label: String, val icon: Int, val hue: Hue)
@@ -53,10 +60,10 @@ object Look {
         key == "b:tv" -> TileLook(tr("Live TV"), R.drawable.ic_tv, TV)
         key.startsWith("s:") -> TileLook(label, R.drawable.ms_video, STREAM)
         key == "b:media" -> TileLook(tr("My media"), R.drawable.ms_folder, MEDIA)
-        key == "b:web" -> TileLook(tr("Web browser"), R.drawable.ms_web, STREAM)
-        key == "b:videos" -> TileLook(tr("Phone videos"), R.drawable.ms_video, MEDIA)
+        key == "b:web" -> TileLook(tr("Web browser"), R.drawable.ms_web, WEB)
+        key == "b:videos" -> TileLook(tr("Videos"), R.drawable.ms_film, VIDEOS)
         key == "b:remoteplay" -> TileLook(tr("Phone screen"), R.drawable.ms_screen, PHONE)
-        key.startsWith("a:") -> TileLook(label, R.drawable.ms_apps, PHONE)
-        else -> TileLook(label, R.drawable.ms_apps, PHONE)
+        key.startsWith("a:") -> TileLook(label, R.drawable.ms_apps, PLAIN)
+        else -> TileLook(label, R.drawable.ms_apps, PLAIN)
     }
 }

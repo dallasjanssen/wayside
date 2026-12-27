@@ -51,6 +51,10 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         addView(playerView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
+    /** The player is on screen (not the list); [onPlayerChanged] tells when that changes. */
+    val playerShown: Boolean get() = playerView.visibility == VISIBLE
+    var onPlayerChanged: (() -> Unit)? = null
+
     val isPlaying: Boolean get() = playerOrNull?.isPlaying == true
     val title: String get() = current?.name ?: ""
 
@@ -90,6 +94,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         playerView.visibility = GONE
         scroll.visibility = VISIBLE
         render()
+        onPlayerChanged?.invoke()
         return true
     }
 
@@ -107,6 +112,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         current = v
         scroll.visibility = GONE
         playerView.visibility = VISIBLE
+        onPlayerChanged?.invoke()
         val p = player
         p.setMediaItem(MediaItem.fromUri(v.uri))
         p.prepare()

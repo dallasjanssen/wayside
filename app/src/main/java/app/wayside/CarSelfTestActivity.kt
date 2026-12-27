@@ -59,6 +59,7 @@ class CarSelfTestActivity : Activity() {
                     val pad = CarController.paddingFor(w, h, ui.resources.displayMetrics.density, m.map { it.coerceIn(0, 160) }.toIntArray(), area)
                     ui.setPadding(pad.left, pad.top, pad.right, pad.bottom)
                     if (scene != null) ui.post { ui.testScene(scene) }
+                    else ui.testAllSideButtons = true // check the sidebar at its fullest
                 }
             }, 1500)
         }

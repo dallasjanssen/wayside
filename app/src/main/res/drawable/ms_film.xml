@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A strip of film (Videos): must not look like the Live TV screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M3,3H21V21H3Z M4.5,5V7H6.5V5Z M4.5,9V11H6.5V9Z M4.5,13V15H6.5V13Z M4.5,17V19H6.5V17Z M17.5,5V7H19.5V5Z M17.5,9V11H19.5V9Z M17.5,13V15H19.5V13Z M17.5,17V19H19.5V17Z M8.5,5V11H15.5V5Z M8.5,13V19H15.5V13Z" />
+</vector>
