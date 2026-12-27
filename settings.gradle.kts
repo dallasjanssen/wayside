@@ -9,5 +9,5 @@ dependencyResolutionManagement {
         maven("https://api.xposed.info/") { content { includeGroup("de.robv.android.xposed") } }
     }
 }
-rootProject.name = "Layby"
+rootProject.name = "Wayside"
 include(":app")

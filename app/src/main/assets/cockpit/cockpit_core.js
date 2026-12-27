@@ -1,5 +1,5 @@
-// the private build & Layby — Next-Gen Modular Cockpit Engine
-// Layby cockpit engine: 17 looks drawn on a canvas, fed by Layby (C.update) through the LaybyCockpit bridge.
+// the private build & Wayside — Next-Gen Modular Cockpit Engine
+// Wayside cockpit engine: 17 looks drawn on a canvas, fed by Wayside (C.update) through the WaysideCockpit bridge.
 'use strict';
 
 (function () {
@@ -96,7 +96,7 @@
     return t.title;
   }
 
-  const bridge = (m, a) => { try { window.LaybyCockpit && LaybyCockpit[m](a); } catch (_) {} };
+  const bridge = (m, a) => { try { window.WaysideCockpit && WaysideCockpit[m](a); } catch (_) {} };
 
   // Public bridge expected by SpaceshipView.kt
   let lastTheme = null;
@@ -121,7 +121,7 @@
   };
   window.C = C;
 
-  // Miles: Layby already sends speed, distances and wind converted; here only the unit words the looks draw
+  // Miles: Wayside already sends speed, distances and wind converted; here only the unit words the looks draw
   // change (KM/H -> MPH, km -> mi), whatever look and wherever it writes them.
   (function () {
     const P = CanvasRenderingContext2D.prototype, fill = P.fillText, stroke = P.strokeText, measure = P.measureText;
@@ -848,7 +848,7 @@
       bg = 'rgba(8,14,18,.86)', border = 'rgba(46,242,255,.45)',
       ink = '#f2fff6', accent = '#1db954', font = F.sans, radius = null
     } = opts;
-    if (D.npOverlay) return true; // Layby's own player sits over the cockpit
+    if (D.npOverlay) return true; // Wayside's own player sits over the cockpit
     if (!D.np) {
       if (D.driving) {
         txt(c, 'DRIVE VIEW · EYES ON THE ROAD', W / 2, y + h * 0.12, H * 0.024, 'rgba(255,255,255,.45)', { base: 'middle', font: F.mono, maxW: W * 0.7 });
@@ -1271,7 +1271,7 @@
     register, REGISTRY, BY_ID, F, rnd, clamp, lerp, deg, compass, aqiBand,
     lin, rad, circle, line, rrect, hexPath, chamfRect, txt,
     textW, ellipsize, fitInfo, fitText, twoLines, drawWxIcon, drawWeatherLine, chipBox, titleMaxW,
-    /** A team or brand logo picture for a look: none in Layby (it shows no real brands). */
+    /** A team or brand logo picture for a look: none in Wayside (it shows no real brands). */
     logoImage() { return null; },
     fillCarbon, fillLeather, fillWalnut, fillBrushedMetal, fillEngineTurned, drawStitching,
     drawBezel, drawGlassGlare, drawNeedle, artImage, artFit, drawArt,

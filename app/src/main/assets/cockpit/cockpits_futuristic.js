@@ -17,7 +17,7 @@
   CK.register({
     id: 'ship', cat: 'futuristic',
     name: 'STARFIGHTER HUD',
-    title: 'LAYBY · FLIGHT DECK',
+    title: 'WAYSIDE · FLIGHT DECK',
     subtitle: 'Canopy HUD · Warp Field',
     accent: '#2ef2ff', swatch: ['#081d33', '#030812'],
 
@@ -241,7 +241,7 @@
   CK.register({
     id: 'ev', cat: 'futuristic',
     name: 'HYPER-EV GLASS',
-    title: 'LAYBY · HYPER-EV',
+    title: 'WAYSIDE · HYPER-EV',
     subtitle: '3D Road · Curved OLED',
     accent: '#00d2ff', swatch: ['#0b1c2e', '#05090f'],
 
@@ -365,7 +365,7 @@
   CK.register({
     id: 'synth', cat: 'futuristic',
     name: 'NEON 1985',
-    title: 'LAYBY · NEON 1985',
+    title: 'WAYSIDE · NEON 1985',
     subtitle: 'Retro LED Panel · Synth Grid',
     accent: '#ff3cac', swatch: ['#3b0852', '#120024'],
 
@@ -491,7 +491,7 @@
   CK.register({
     id: 'tuner', cat: 'futuristic',
     name: 'TOKYO MIDNIGHT',
-    title: 'LAYBY · MIDNIGHT TUNER',
+    title: 'WAYSIDE · MIDNIGHT TUNER',
     subtitle: 'Carbon Hood · MFD Boost',
     accent: '#00f0ff', swatch: ['#240747', '#080214'],
 

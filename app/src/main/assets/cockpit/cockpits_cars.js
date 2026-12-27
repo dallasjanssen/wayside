@@ -80,7 +80,7 @@
   CK.register({
     id: 'classic', cat: 'cars',
     name: 'FLAT-SIX GT',
-    title: 'LAYBY · FLAT-SIX GT',
+    title: 'WAYSIDE · FLAT-SIX GT',
     subtitle: '5-Dial Binnacle · Sport Chrono',
     accent: '#ff6a1a', swatch: ['#1f2126', '#0a0b0e'],
 
@@ -195,7 +195,7 @@
   CK.register({
     id: 'gt', cat: 'cars',
     name: 'ROSSO GT',
-    title: 'LAYBY · ROSSO GRAN TURISMO',
+    title: 'WAYSIDE · ROSSO GRAN TURISMO',
     subtitle: 'Yellow speed dial · twin screens',
     accent: '#ffd000', swatch: ['#6e0d14', '#1f0407'],
     // Painted dashboard (empty gauges); positions are fractions of the picture: x of its width, y and sizes of
@@ -299,7 +299,7 @@
   CK.register({
     id: 'lambo', cat: 'cars',
     name: 'V12 FIGHTER',
-    title: 'LAYBY · V12 FIGHTER',
+    title: 'WAYSIDE · V12 FIGHTER',
     subtitle: 'Hex Cowl · Boomerang RPM · Red Cover',
     accent: '#ff8000', swatch: ['#381c04', '#0b0b0e'],
 
@@ -403,7 +403,7 @@
   CK.register({
     id: 'british', cat: 'cars',
     name: 'BRITISH RACING GT',
-    title: 'LAYBY · BRITISH RACING GT',
+    title: 'WAYSIDE · BRITISH RACING GT',
     subtitle: 'Burled Walnut · Cream Dials · Brass',
     accent: '#d8b24c', swatch: ['#0b422d', '#5c3114'],
 
@@ -491,7 +491,7 @@
   CK.register({
     id: 'muscle', cat: 'cars',
     name: 'DETROIT V8 MUSCLE',
-    title: 'LAYBY · V8 MUSCLE',
+    title: 'WAYSIDE · V8 MUSCLE',
     subtitle: 'Deep Chrome Tunnels · Engine-Turned Steel',
     accent: '#ff801a', swatch: ['#242426', '#0a0a0c'],
 
@@ -562,7 +562,7 @@
   CK.register({
     id: 'autobahn', cat: 'cars',
     name: 'AUTOBAHN GT',
-    title: 'LAYBY · AUTOBAHN GT',
+    title: 'WAYSIDE · AUTOBAHN GT',
     subtitle: 'Brushed Alu · Amber-Orange · Precision',
     accent: '#ff4e1a', swatch: ['#242830', '#0f1115'],
 
@@ -633,7 +633,7 @@
   CK.register({
     id: 'rally', cat: 'cars',
     name: 'RALLY STAGE',
-    title: 'LAYBY · RALLY STAGE',
+    title: 'WAYSIDE · RALLY STAGE',
     subtitle: 'Roll Cage · Shift Cannon · Stopwatch',
     accent: '#ffd200', swatch: ['#133c82', '#17191c'],
 

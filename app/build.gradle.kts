@@ -5,17 +5,17 @@ plugins {
 }
 
 android {
-    namespace = "app.layby"
+    namespace = "app.wayside"
     compileSdk = 35
 
     testOptions { unitTests.isReturnDefaultValues = true }
 
     defaultConfig {
-        applicationId = "com.dallas.wayside" // the code keeps the app.layby package, so Layby's updates merge cleanly
+        applicationId = "com.dallas.wayside"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.0-beta2"
+        versionCode = 3
+        versionName = "1.0.0-beta3"
     }
 
     // Release signing: the key is never stored in the repository. GitHub Actions passes it in from
@@ -67,7 +67,7 @@ dependencies {
     implementation("androidx.mediarouter:mediarouter:1.7.0")
     // LSPosed / Vector module API: provided by the framework on rooted phones, so compile-only.
     compileOnly("de.robv.android.xposed:api:82")
-    // "Fix with Shizuku": Layby reinstalls itself as Google Play through Shizuku (Apache 2.0)
+    // "Fix with Shizuku": Wayside reinstalls itself as Google Play through Shizuku (Apache 2.0)
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
     // Unit tests on pure logic only (no screen, network or disk): run by CI on every build.

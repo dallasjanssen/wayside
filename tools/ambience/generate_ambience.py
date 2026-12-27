@@ -1,4 +1,4 @@
-# Original ambience loops for Layby, made from noise; no recordings, no samples.
+# Original ambience loops for Wayside, made from noise; no recordings, no samples.
 import numpy as np, subprocess, sys
 SR=24000; DUR=48; N=SR*DUR
 rng=np.random.default_rng(5)

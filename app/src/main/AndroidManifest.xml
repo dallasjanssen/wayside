@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Only to reinstall Layby itself with "Fix for Android Auto" (Help & settings / Setup check). -->
+    <!-- Only to reinstall Wayside itself with "Fix for Android Auto" (Help & settings / Setup check). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only if "Sound through the car" is on (Phone apps): the shared apps' sound, played on to the car, never recorded. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -52,7 +52,7 @@
     </queries>
 
     <application
-        android:name=".LaybyApp"
+        android:name=".WaysideApp"
         android:label="Wayside"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -154,7 +154,7 @@
         <!-- Chromecast -->
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="app.layby.tv.CastOptionsProvider" />
+            android:value="app.wayside.tv.CastOptionsProvider" />
 
         <activity
             android:name=".tv.PhoneTvActivity"
@@ -197,12 +197,12 @@
         <activity android:name=".SectionsActivity" android:exported="false" />
         <activity android:name=".HelpActivity" android:exported="false" />
         <activity android:name=".CockpitPickerActivity" android:exported="false" android:screenOrientation="portrait" />
-        <!-- Shizuku tells Layby it's running through this (ShizukuInstall.kt); only Shizuku can call it. -->
+        <!-- Shizuku tells Wayside it's running through this (ShizukuInstall.kt); only Shizuku can call it. -->
         <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="${applicationId}.shizuku"
             android:multiprocess="false" android:enabled="true" android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-        <!-- Home-screen widget: the song and four shortcuts (LaybyWidget.kt) -->
-        <receiver android:name=".LaybyWidget" android:exported="true" android:label="Wayside">
+        <!-- Home-screen widget: the song and four shortcuts (WaysideWidget.kt) -->
+        <receiver android:name=".WaysideWidget" android:exported="true" android:label="Wayside">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -212,7 +212,7 @@
             android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".SpaceshipActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
 
-        <!-- Share › Layby from any app: opens the link on the car screen -->
+        <!-- Share › Wayside from any app: opens the link on the car screen -->
         <activity
             android:name=".ShareActivity"
             android:exported="true"
@@ -240,9 +240,9 @@
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apk_paths" />
         </provider>
-        <!-- 5.0: Layby as a media app (your music) in Android Auto's media list, on unless turned off in Settings. -->
+        <!-- 5.0: Wayside as a media app (your music) in Android Auto's media list, on unless turned off in Settings. -->
         <service
-            android:name=".LaybyMediaService"
+            android:name=".WaysideMediaService"
             android:enabled="true"
             android:exported="true">
             <intent-filter>

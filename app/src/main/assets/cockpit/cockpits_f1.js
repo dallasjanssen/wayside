@@ -41,7 +41,7 @@
   }
 
   /**
-   * Race "effects" worked out from real movement, not from the car's engine (which Layby can't see):
+   * Race "effects" worked out from real movement, not from the car's engine (which Wayside can't see):
    *  - acceleration from how the speed changes (works whatever way the phone is mounted);
    *  - ERS store: fills while you slow down (harvest), empties while you speed up (deploy);
    *  - DRS: opens on a straight (steady heading for 5 s above 80 km/h, 50 mph), closes on braking or turning;

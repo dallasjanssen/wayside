@@ -49,7 +49,7 @@
   CK.register({
     id: 'stone', cat: 'cartoon',
     name: 'STONE AGE',
-    title: 'LAYBY · STONE AGE MOTORS',
+    title: 'WAYSIDE · STONE AGE MOTORS',
     subtitle: 'Boulder Dash · Bone Needle · Foot-Power',
     accent: '#f0a030', swatch: ['#8f8270', '#544634'],
 
@@ -190,7 +190,7 @@
   CK.register({
     id: 'toon', cat: 'cartoon',
     name: 'JET AGE',
-    title: 'LAYBY · JET AGE',
+    title: 'WAYSIDE · JET AGE',
     subtitle: 'Atomic-age dome · space-age city',
     accent: '#ff8a6a', swatch: ['#82c9cf', '#f3e1b7'],
 
@@ -325,7 +325,7 @@
   CK.register({
     id: 'mystery', cat: 'cartoon',
     name: 'GROOVY VAN',
-    title: 'LAYBY · GROOVY VAN',
+    title: 'WAYSIDE · GROOVY VAN',
     subtitle: 'Flower Power · Bobble Toy · AM Radio',
     accent: '#8ee026', swatch: ['#00b5b8', '#7acc1f'],
 
@@ -459,7 +459,7 @@
   CK.register({
     id: 'route66', cat: 'cartoon',
     name: 'ROUTE 66 TOON',
-    title: 'LAYBY · ROUTE 66 CRUISER',
+    title: 'WAYSIDE · ROUTE 66 CRUISER',
     subtitle: '50s Turquoise Chrome · Highway Shield',
     accent: '#ff4f42', swatch: ['#26b5c4', '#c2643a'],
 
@@ -546,7 +546,7 @@
   CK.register({
     id: 'pinball', cat: 'cartoon',
     name: 'ARCADE PINBALL',
-    title: '★ LAYBY PINBALL ★',
+    title: '★ WAYSIDE PINBALL ★',
     subtitle: 'Orange DMD · Chasing Lamp Inserts',
     accent: '#ff8a00', swatch: ['#2c005c', '#0b0317'],
 
@@ -633,7 +633,7 @@
   CK.register({
     id: 'maps', cat: 'cartoon',
     name: 'ANCIENT MAPS',
-    title: 'Layby Maps',
+    title: 'Wayside Maps',
     subtitle: '2005 Web Chrome · Red Pin · Info Windows',
     accent: '#3366cc', swatch: ['#e5ecf9', '#c8dfb0'],
 

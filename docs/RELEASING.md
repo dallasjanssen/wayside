@@ -16,3 +16,13 @@ For each release:
 1. Raise `versionCode` by 1 and set `versionName` in `app/build.gradle.kts`.
 2. Tag the commit `wayside-` plus the version, for example `wayside-1.0.0`, and push the tag.
 3. GitHub Actions builds, tests and publishes the APK. Versions with `-beta` are published as pre-releases.
+
+## Bringing in changes from the original project
+
+```bash
+git remote add upstream https://github.com/macchinina/layby
+git fetch upstream --tags
+tools/upstream.sh v5.0.0 v5.1.0    # the release this is based on, then the newer one
+```
+
+It renames both versions first, so only real changes can conflict. This app is based on `v5.0.0`.
