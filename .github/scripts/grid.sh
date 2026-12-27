@@ -54,13 +54,15 @@ done
 for s in "home 1280 720 160" "home-full 1280 720 160" "home-full-escape 1920 1080 240" "home-full-short 800 400 180" "home-full-tall 702 711 160" "music 1280 720 160" "clock 1280 720 160"; do
   set -- $s; scene=${1%-escape}; scene=${scene%-short}; scene=${scene%-tall}
   a shell am start -W -n "$PKG/app.layby.CarSelfTestActivity" --es name "$1" --es scene "$scene" --ei w "$2" --ei h "$3" --ei dpi "$4" >/dev/null
-  sleep 11
+  sleep 11; scenes="${scenes:-} $1"
 done
 a pull "/sdcard/Android/data/$PKG/files/grid/." grid/ >/dev/null 2>&1 || echo "::warning::No pictures"
 a logcat -d -s LaybyGrid:* | grep -oE "[^ ]+: (OK|FAIL).*" > grid/summary.txt
 echo "---- crashes ----"; a logcat -d -b crash | tail -40
 cat grid/summary.txt
 fail=0
+for s in $scenes; do [ -s "grid/scene-$s.png" ] || { echo "::error::No picture of $s"; fail=1; }; done
+if a logcat -d -b crash | grep -q "$PKG"; then echo "::error::The car screen crashed"; fail=1; fi
 for c in "${cases[@]}"; do set -- $c
   grep -q "^$1: OK" grid/summary.txt || { echo "::error::Car screen $1: $(grep "^$1:" grid/summary.txt || echo 'no result')"; fail=1; }
 done

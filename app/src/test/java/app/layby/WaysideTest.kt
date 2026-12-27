@@ -12,6 +12,11 @@ import org.junit.jupiter.api.Test
 class WaysideTest {
     private fun hook(a: String): String? { val u = java.net.URI(a); return GarageButton.check(a, u.scheme.orEmpty() to u.host.orEmpty(), u.path.orEmpty()) }
 
+    @Test fun everyTextShowsThisAppsName() {
+        assertThat(tr("Welcome to Layby")).isEqualTo("Welcome to Wayside")
+        assertThat(tr("Layby %1\$s is out", "2")).isEqualTo("Wayside 2 is out")
+    }
+
     @Test fun garageTakesOnlySafeWebhooks() {
         assertThat(hook("https://ha.example.com/api/webhook/abc")).isNull()
         assertThat(hook("http://192.168.1.20:8123/api/webhook/abc")).isNull()

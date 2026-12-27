@@ -45,6 +45,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     /** 5.0: the calm clock screen, the third screen while driving (music bar, cockpit, clock). */
     private val clockDrive = ClockDriveView(ctx, now = { nowLine(it) }, playPause = { homePlayPause() }, skip = { homeSkip(it) }).apply { visibility = GONE }
     private val modeSwitches = ArrayList<LinearLayout>()
+    /** The Home Assistant button's state. Declared before the driving screen below, which draws the button while being built. */
+    private var garage = GarageButton.State.READY
     private var coverTopNote: View? = null
     /** The Home · Music · Cockpit · Clock buttons on the driving screen (the lit one is what's on screen). */
     private var coverSwitch: View? = null
@@ -808,7 +810,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             gravity = Gravity.CENTER_VERTICAL
             addView(TextClock(context).apply {
                 coverTopClock = this
-                format24Hour = "HH:mm"; format12Hour = "HH:mm"
+                format24Hour = "HH:mm"; format12Hour = "h:mm"
                 textSize = 26f; setTextColor(Color.WHITE)
             })
             addView(TextView(context).apply {
@@ -893,7 +895,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     // ---------- the Home Assistant button (GarageButton): beside the mode buttons, so it's on the home and while driving ----------
 
-    private var garage = GarageButton.State.READY
     private val garageReset = Runnable { setGarage(GarageButton.State.READY) }
 
     private fun setGarage(s: GarageButton.State, backAfterMs: Long = 0) {
@@ -1152,7 +1153,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
         // Header: name, parked, clock
         homeContent.addView(LinearLayout(c).apply {
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), 0, dp(6), 0)
             addView(label(tr("Layby"), 26f, bold = true, color = hp.text))
             addView(label(if (isDriving) tr("Driving") else if (speedUnknown) tr("Speed not available") else tr("Parked"), 13f, bold = true, color = if (isDriving) hp.drivingFg else hp.parkedFg).apply {
                 setPadding(dp(12), dp(5), dp(12), dp(5)); background = rounded(if (isDriving) hp.drivingBg else hp.parkedBg, dp(99).toFloat())
@@ -1162,7 +1163,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             (homeSwitch.parent as? ViewGroup)?.removeView(homeSwitch)
             homeSwitch.tag = if (narrowHome) "row" else null; refreshModeSwitch(homeSwitch)
             if (!narrowHome) addView(homeSwitch, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(16) })
-            addView(TextClock(c).apply { format24Hour = "HH:mm"; format12Hour = "HH:mm"; textSize = 28f; setTextColor(hp.text); setTypeface(typeface, Typeface.BOLD) })
+            addView(TextClock(c).apply { format24Hour = "HH:mm"; format12Hour = "h:mm"; textSize = 28f; setTextColor(hp.text); setTypeface(typeface, Typeface.BOLD) })
         })
         // Narrow or tall screens: the buttons get their own row under the header.
         if (narrowHome) homeContent.addView(homeSwitch, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
@@ -1834,7 +1835,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
      * Shows the coloured initials until (or if) the icon loads.
      */
     private fun siteIcon(s: Site, sizeDp: Int): View = FrameLayout(context).apply {
-        background = rounded(s.color, dp(10).toFloat())
+        background = rounded(0xFF2B3039.toInt(), dp(8).toFloat())
         clipToOutline = true
         addView(TextView(context).apply {
             text = s.badge; textSize = (sizeDp / 4).toFloat(); gravity = Gravity.CENTER

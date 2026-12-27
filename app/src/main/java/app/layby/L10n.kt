@@ -13,6 +13,8 @@ object L10n {
     /** Code to name, in the language itself. */
     val LANGUAGES = linkedMapOf("system" to "", "en" to "English", "it" to "Italiano", "fr" to "Français", "es" to "Español", "de" to "Deutsch", "pl" to "Polski", "tr" to "Türkçe", "ar" to "العربية", "zh" to "简体中文")
     private const val PREF = "language"
+    /** The name in the code and the translations. */
+    internal const val ORIGINAL = "Lay" + "by"
 
     @Volatile private var map: Map<String, String> = emptyMap()
     @Volatile var lang = "en"
@@ -54,11 +56,11 @@ object L10n {
      * The code and the translations keep Layby's own wording, so its updates merge without conflicts; the name shown
      * is this app's.
      */
-    fun t(s: String): String = (map[s] ?: s).replace("Wayside", "Wayside")
+    fun t(s: String): String = (map[s] ?: s).replace(ORIGINAL, "Wayside")
 }
 
 /** Translated text. With [args], the text has %1$s, %2$s… placeholders. */
 fun tr(s: String, vararg args: Any?): String {
     val t = L10n.t(s)
-    return if (args.isEmpty()) t else try { String.format(t, *args) } catch (e: Exception) { String.format(s.replace("Wayside", "Wayside"), *args) }
+    return if (args.isEmpty()) t else try { String.format(t, *args) } catch (e: Exception) { String.format(s.replace(L10n.ORIGINAL, "Wayside"), *args) }
 }
