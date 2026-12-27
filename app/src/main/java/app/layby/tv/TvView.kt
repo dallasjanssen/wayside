@@ -1184,11 +1184,6 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
     }
 
 
-    /** 1:05:09 or 5:09. */
-    private fun clock(ms: Long): String {
-        val t = (ms / 1000).coerceAtLeast(0); val h = t / 3600; val m = (t % 3600) / 60; val sec = t % 60
-        return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
-    }
 
     private fun showStatus(msg: String) {
         if (msg.isBlank()) { statusLine.visibility = GONE; return }
