@@ -105,7 +105,6 @@ class ScreensaverSettingsActivity : AppCompatActivity() {
         val ui = CarController.ui
         when {
             ui == null -> { SaverLibrary.startOnConnect(this, true); Toast.makeText(this, tr("It starts on the car when you connect."), Toast.LENGTH_LONG).show() }
-            ui.isDriving -> Toast.makeText(this, tr("The screensaver plays when you're parked."), Toast.LENGTH_LONG).show()
             else -> { ui.post { ui.showSaver() }; Toast.makeText(this, tr("Playing on the car"), Toast.LENGTH_SHORT).show() }
         }
     }

@@ -179,11 +179,11 @@ class WelcomeActivity : AppCompatActivity() {
 
     private fun safety() {
         val col = column(step(P_SAFETY), tr("Safe on the road"),
-            tr("Wayside keeps your eyes on the road. What you can use depends on whether the car is moving."))
+            tr("Wayside keeps your eyes on the road. Nothing is locked away: every part works whenever you want it."))
         val card = u.card()
-        u.addRow(card, u.row(u.icon(res = R.drawable.ms_music, bg = 0xFF26304A.toInt()), tr("While driving"), tr("Books and music keep playing. Pictures, video and typing stop.")))
-        u.addRow(card, u.row(u.icon(res = R.drawable.ms_video, bg = 0xFF26304A.toInt()), tr("When parked"), tr("Live TV, your services and the rest.")))
-        u.addRow(card, u.row(u.icon(res = R.drawable.ms_apps, bg = 0xFF26304A.toInt()), tr("On the phone"), tr("Set-up, sign-in and typing happen here, never while you drive.")))
+        u.addRow(card, u.row(u.icon(res = R.drawable.ms_music, bg = 0xFF26304A.toInt()), tr("Music and books"), tr("Keep playing all the time.")))
+        u.addRow(card, u.row(u.icon(res = R.drawable.ms_video, bg = 0xFF26304A.toInt()), tr("Live TV and your services"), tr("Always there when you want them.")))
+        u.addRow(card, u.row(u.icon(res = R.drawable.ms_apps, bg = 0xFF26304A.toInt()), tr("On the phone"), tr("Set-up, sign-in and typing happen here.")))
         col.addView(card)
         nav(col, next = { show(P_YOU) })
     }

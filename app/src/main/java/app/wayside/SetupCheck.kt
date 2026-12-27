@@ -78,7 +78,7 @@ object SetupCheck {
         val loc = CockpitData.hasLocation(c)
         out += Item(loc, tr("Location"),
             if (loc) tr("On · speed from GPS when the car doesn't share it, and the weather")
-            else tr("Off · without it, cars that don't share their speed can't hide video while moving, and there's no weather"),
+            else tr("Off · without it there's no GPS speed on the cockpits and no weather"),
             if (loc) null else tr("Allow"), if (loc) null else { x -> openAppSettings(x, x.packageName) })
 
         if (android.os.Build.VERSION.SDK_INT >= 31) {

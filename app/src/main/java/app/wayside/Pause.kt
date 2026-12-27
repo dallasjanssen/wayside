@@ -98,7 +98,7 @@ object Pause {
         lastPercent = percent
         session.add(now, percent)
         if (!kind(c).charging || notifiedThisStop) return
-        if (Charging.reached(prev, percent, target(c)) && plugged != false && !CarController.isDriving) {
+        if (Charging.reached(prev, percent, target(c)) && plugged != false) {
             notifiedThisStop = true
             if (Permissions.kindOn(c, "charging")) notify(c, 53, tr("Battery at %1\$s%%", percent.toInt().toString()), tr("Your charging target is reached."))
         }

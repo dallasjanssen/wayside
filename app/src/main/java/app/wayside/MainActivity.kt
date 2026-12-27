@@ -84,11 +84,9 @@ class MainActivity : AppCompatActivity() {
             addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(bar, LinearLayout.LayoutParams(-1, ui.dp(60)))
         })
-        lp.onState = { connected, driving ->
-            // While driving there are no tabs: settings wait until you park, and the launchpad stays in front.
-            bar.visibility = if (driving) android.view.View.GONE else android.view.View.VISIBLE
-            if (driving && !onPad) showTab(true)
-            if (connected && !driving && !userPicked) showTab(true)
+        lp.onState = { connected ->
+            bar.visibility = android.view.View.VISIBLE
+            if (connected && !userPicked) showTab(true)
             styleNav(); refreshInstallerBanner()
         }
         showTab(CarController.ui != null || intent.getBooleanExtra("launchpad", false))
@@ -124,11 +122,11 @@ class MainActivity : AppCompatActivity() {
 
     private var banner: LinearLayout? = null
 
-    /** The same warning, short, above both tabs: many people never open Settings. Hidden while driving and on
+    /** The same warning, short, above both tabs: many people never open Settings. Hidden on
      *  the Settings tab (the full card is there). */
     private fun refreshInstallerBanner() {
         val b = banner ?: return
-        val show = installerWarning() && onPad && !(CarController.ui != null && CarController.isDriving)
+        val show = installerWarning() && onPad
         b.visibility = if (show) View.VISIBLE else View.GONE
     }
 
@@ -142,14 +140,6 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         addView(ui.pill(tr("How to fix"), PhoneUi.GREEN, filled = true) { userPicked = true; showTab(false); settingsScroll?.scrollTo(0, 0) })
         setOnClickListener { userPicked = true; showTab(false); settingsScroll?.scrollTo(0, 0) }
-    }
-
-    /** On the Settings tab the launchpad doesn't tick: this checks once a second whether the car started moving. */
-    private val drivingWatch = object : Runnable {
-        override fun run() {
-            if (!onPad && CarController.ui != null && CarController.isDriving) { showTab(true); pad?.refresh() }
-            else window.decorView.postDelayed(this, 1000)
-        }
     }
 
     /** Home from the games list: back to the Launchpad tab. */
@@ -172,8 +162,6 @@ class MainActivity : AppCompatActivity() {
         if (launchpad) pad?.start() else pad?.stop()
         renderTab()
         refreshInstallerBanner()
-        window.decorView.removeCallbacks(drivingWatch)
-        if (!launchpad && carUi == null) window.decorView.postDelayed(drivingWatch, 1000)
         styleNav()
     }
 
@@ -218,7 +206,6 @@ class MainActivity : AppCompatActivity() {
         if (carUi == null) AaInstall.resumePending(this)
         if (carUi == null) render()
         if (carUi == null && onPad) pad?.start()
-        if (carUi == null && !onPad) { window.decorView.removeCallbacks(drivingWatch); window.decorView.post(drivingWatch) }
         if (carUi == null) Updates.check(this) { render() } // a quick look on GitHub, at most every 6 hours
     }
 
@@ -242,7 +229,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         pad?.stop()
-        window.decorView.removeCallbacks(drivingWatch)
         super.onPause()
     }
 
@@ -374,10 +360,9 @@ class MainActivity : AppCompatActivity() {
                     LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i < kinds.size - 1) rightMargin = u.dp(8) })
             }
         })
-        // 5.0: what the car screen shows while driving (music bar, cockpit, clock) and the clock's pieces.
-        val dm = app.wayside.core.DriveModes.valid(Prefs.sp(this).getString(app.wayside.core.DriveModes.PREF, null), Tiles.on(this, "b:spaceship"))
-        u.addRow(yc, u.row(u.icon(res = R.drawable.ms_timer, bg = 0xFF263A5E.toInt()), tr("While driving"),
-            tr("Shows: %1\$s · music bar, cockpit or clock, with weather and music controls", when (dm) { "home" -> tr("Home"); "cockpit" -> tr("Cockpit"); "clock" -> tr("Clock"); else -> tr("Music") }),
+        // 5.0: the calm clock screen and its pieces.
+        u.addRow(yc, u.row(u.icon(res = R.drawable.ms_timer, bg = 0xFF263A5E.toInt()), tr("Clock screen"),
+            tr("Style, pieces and background of the calm clock screen"),
             { startActivity(Intent(this, ClockScreenActivity::class.java)) }, u.chevron()))
         if (kind.charging) u.addRow(yc, u.row(u.icon(res = R.drawable.ms_bolt), tr("Charging details"),
             tr("Battery size, charging target and price, for the estimates"), { startActivity(Intent(this, PauseActivity::class.java)) }, u.chevron()))

@@ -8,7 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import app.wayside.core.DriveModes
 
-/** Settings › Car screen › Clock screen: the calm clock shown while driving — its style, pieces and background. */
+/** Settings › Car screen › Clock screen: the calm clock screen — its style, pieces and background. */
 class ClockScreenActivity : AppCompatActivity() {
     private lateinit var ui: PhoneUi
     private lateinit var col: LinearLayout
@@ -22,7 +22,7 @@ class ClockScreenActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = tr("While driving")
+        title = tr("Clock screen")
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         ui = PhoneUi(this)
         col = ui.page()
@@ -35,19 +35,7 @@ class ClockScreenActivity : AppCompatActivity() {
         col.removeAllViews()
         val u = ui
         val sp = Prefs.sp(this)
-        col.addView(u.note(tr("While driving, the car screen can show the home, the music bar, the cockpit or this calm clock. Switch with the four buttons at the top of the car screen.")))
-
-        // Which screen opens when you start driving
-        col.addView(u.section(tr("When you start driving")))
-        val mc = u.card()
-        val cockpit = Tiles.on(this, "b:spaceship")
-        val cur = DriveModes.valid(sp.getString(DriveModes.PREF, null), cockpit)
-        for (m in DriveModes.modes(cockpit)) {
-            val name = when (m) { "home" -> tr("Home"); "cockpit" -> tr("Cockpit"); "clock" -> tr("Clock"); else -> tr("Music") }
-            u.addRow(mc, u.row(null, name, null, { sp.edit().putString(DriveModes.PREF, m).apply(); render() },
-                u.pill(if (m == cur) "✓" else tr("Choose"), if (m == cur) PhoneUi.GREEN else PhoneUi.BLUE, filled = m == cur) { sp.edit().putString(DriveModes.PREF, m).apply(); render() }))
-        }
-        col.addView(mc)
+        col.addView(u.note(tr("The car screen can show the home, the music screen, the cockpit or this calm clock. Switch with the four buttons at the top of the car screen.")))
 
         // Clock style
         col.addView(u.section(tr("Clock style")))

@@ -28,8 +28,8 @@ class CarPresentation(ctx: Context, display: Display) : Presentation(ctx, displa
         val v = CarUi(android.view.ContextThemeWrapper(context, R.style.WaysideCarText))
         ui = v
         setContentView(v)
-        // "Play on the car" was pressed on the phone before connecting: the screensaver starts now (parked only).
-        v.postDelayed({ if (!v.isDriving && SaverLibrary.takeStartOnConnect(context)) v.showSaver() }, 1500)
+        // "Play on the car" was pressed on the phone before connecting: the screensaver starts now.
+        v.postDelayed({ if (SaverLibrary.takeStartOnConnect(context)) v.showSaver() }, 1500)
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 }
@@ -90,30 +90,12 @@ object CarController {
         return android.graphics.Rect(left + ml, mt, right + mr, bottom + mb)
     }
 
-    /** What the speed says (the developer menu's "pretend" is kept apart, so turning it off restores this). */
-    private var driving = false
-    /**
-     * Developer menu: treat the car as moving whatever the speed says, to test the driving screens while parked.
-     * It can only hide things, never show them while moving. Not saved: off again when Wayside restarts.
-     */
-    @Volatile var pretendDriving = false
-        set(v) { field = v; handler.post { applyDriving() } }
-    /** The car is moving (the picture is hidden). */
-    val isDriving: Boolean get() = driving || pretendDriving
-    private var speedUnknown = true
-    /** True when neither the car nor the phone's GPS gives a speed now (video stays allowed, with a note). */
-    val isSpeedUnknown: Boolean get() = speedUnknown
-    /** A dropped connection while moving: the next session starts as "driving" if it comes back soon. */
-    private var carryDriving = false
-    private var releasedAt = 0L
-    private var watchStartedAt = 0L
-
     /** A link shared from the phone ("Share › Wayside") while Wayside wasn't on the car yet. */
     var pendingLink: Pair<String, Boolean>? = null
 
     /** Set while the car-screen activity (parked app) is open. */
     var activityUi: CarUi? = null
-        set(v) { field = v; handler.post { applyDriving() } } // a screen that opens or closes gets the current state
+        set(v) { field = v }
 
     val ui: CarUi? get() = activityUi ?: presentation?.uiOrNull
 
@@ -229,11 +211,6 @@ object CarController {
         }
         w = container.width; h = container.height; dpi = newDpi
         anchorX = w / 2f; anchorY = h / 2f
-        // Back within a minute of a drop while moving (a wireless Android Auto hiccup): still driving until the car
-        // says it stopped.
-        if (carryDriving && SystemClock.elapsedRealtime() - releasedAt < 60_000) { driving = true; speedUnknown = false }
-        carryDriving = false
-        applyDriving()
         applyVisibleArea()
         CarMedia.start(context) // steering-wheel buttons for what plays on the car screen
     }
@@ -249,11 +226,6 @@ object CarController {
         lastSpeed = null; odometerMeters = null; energyPercent = null; rangeMeters = null // the next screen must not show the last car's numbers
         Pause.carGone(); Ambience.stop() // the charging readings belong to this car; the ambience ends with the car
         pendingUi = null; simpleKind = "web"
-        carryDriving = driving; releasedAt = SystemClock.elapsedRealtime()
-        driving = false; speedUnknown = true // a car that doesn't share its speed must not start behind the "driving" cover
-        // The next car says for itself whether it shares its speed (left over, a car that never sends it was taken
-        // for one that does: GPS couldn't unlock the picture once stopped and "Speed not available" never showed).
-        carSharesSpeed = false
         handler.removeCallbacks(leaveSoon) // a music app picked just before unplugging must not close the next session
         stopDrivingWatch()
         // Ending the session must not depend on the car screen's view still being there.
@@ -331,7 +303,6 @@ object CarController {
 
     fun openFromPhone(url: String, desktop: Boolean): String? {
         val u = ui ?: return tr("Open Wayside on the car screen first")
-        if (isDriving) return tr("When parked")
         if (!Tiles.on(u.context, "x:streaming") && Sites.forUrl(u.context, url) != null) return tr("Turned off in Sections")
         onPhoneOpen?.invoke()
         u.open(url, desktop)
@@ -359,24 +330,13 @@ object CarController {
     fun setSpeed(metersPerSecond: Float?) {
         lastSpeed = metersPerSecond
         lastSpeedAt = if (metersPerSecond != null) android.os.SystemClock.elapsedRealtime() else 0L
-        if (metersPerSecond == null) carSharesSpeed = false else carSharesSpeed = true
-        evaluateDriving()
     }
 
-    // ---------- driving state (the picture is hidden while moving) ----------
-    // Sources: the car's speed, and the phone's GPS as a backup when location is already allowed.
-    // Moving if either says so. Back to "parked" only on a fresh reading that says stopped: a car that
-    // stops sending its speed never unlocks the picture by itself. With no source at all (the car doesn't
-    // share speed and no location), video stays allowed with the "watch only when parked" note (owner's choice).
-
-    /** Whether the car has said it shares speed (false = it doesn't, or the permission was refused). */
-    private var carSharesSpeed = false
     private var appContext: Context? = null
     private var gpsStarted = false
     private val watch = object : Runnable {
         private var n = 0
         override fun run() {
-            evaluateDriving()
             if (++n % 60 == 0) appContext?.let { Perf.save(it) } // once a minute: kept for the performance report
             if (n % 60 == 1) appContext?.let { c -> ui?.setNight(Night.isNight(c)) } // night mode, checked every minute
             if (n % 60 == 30) appContext?.let { c -> radioTick(c) }
@@ -386,12 +346,7 @@ object CarController {
 
     private fun startDrivingWatch(c: Context) {
         appContext = c.applicationContext
-        watchStartedAt = SystemClock.elapsedRealtime()
-        // Back within a minute of a drop while moving (a wireless Android Auto hiccup): still driving until a
-        // fresh reading says stopped.
-        if (carryDriving && watchStartedAt - releasedAt < 60_000) driving = true
-        carryDriving = false
-        // GPS backup only if location is already allowed: no new permission request for this.
+        // GPS only if location is already allowed: no new permission request for this.
         if (!gpsStarted && CockpitData.hasLocation(c)) { CockpitData.start(c.applicationContext, weather = false); gpsStarted = true }
         handler.removeCallbacks(watch); handler.post(watch)
     }
@@ -411,45 +366,14 @@ object CarController {
         if (gpsStarted) { CockpitData.stop(weather = false); gpsStarted = false }
     }
 
-    private fun evaluateDriving() {
-        // The rule itself lives in core.CarSafety (tested there); the GPS gets a few seconds to warm up first.
-        val warming = gpsStarted && SystemClock.elapsedRealtime() - watchStartedAt < 15_000
-        val v = app.wayside.core.CarSafety.evaluate(
-            app.wayside.core.CarSafety.Reading(freshCarSpeed(), CockpitData.freshGpsSpeed(), carSharesSpeed, warming), driving)
-        driving = v.driving
-        speedUnknown = v.speedUnknown
-        applyDriving() // only touches a car screen whose state differs (the parked app and the car screen both)
-    }
-
-    /** Where the car is, for every screen that needs to know (5.0). */
-    val parkState: app.wayside.core.ParkState
-        get() = app.wayside.core.CarSafety.state(ui != null, isDriving, speedUnknown && !pretendDriving)
-
     /** Developer menu: what Wayside knows about the car right now, in plain lines. */
     fun debugState(): String = buildString {
         val kmh = { v: Float? -> v?.let { "%.1f km/h".format(it * 3.6f) } ?: "none" }
         appendLine("Car on Android Auto: " + if (ui != null) "yes" else "no")
-        appendLine("Driving: $driving" + if (pretendDriving) " (pretending)" else "")
-        appendLine("Park state: $parkState")
-        appendLine("Speed unknown: $speedUnknown")
-        appendLine("Car shares its speed: $carSharesSpeed")
         appendLine("Car speed: " + kmh(freshCarSpeed()))
         appendLine("Phone GPS speed: " + kmh(CockpitData.freshGpsSpeed()))
         appendLine("GPS on: $gpsStarted")
         append("Visible area: " + (visibleArea?.toShortString() ?: "whole screen"))
-    }
-
-    /**
-     * Brings every car screen in line: the car-display activity and the presentation behind it. Each is updated
-     * only when its state differs, so this can run on every speed sample.
-     */
-    fun applyDriving() {
-        val d = isDriving
-        val unknown = speedUnknown && !pretendDriving
-        listOfNotNull(activityUi, presentation?.uiOrNull).distinct().forEach { u ->
-            if (u.drivingShown != d) u.setDriving(d)
-            u.setSpeedUnknown(unknown)
-        }
     }
 
     // ---------- touch ----------

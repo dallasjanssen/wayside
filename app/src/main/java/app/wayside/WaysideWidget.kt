@@ -203,8 +203,7 @@ class WaysideWidget : AppWidgetProvider() {
 }
 
 /**
- * A shortcut tapped on the widget. With the phone connected to the car, the section opens on the car screen (only
- * what may open while driving does: the rest says "When parked").
+ * A shortcut tapped on the widget. With the phone connected to the car, the section opens on the car screen.
  * Without the car, the phone's own screen for it opens (Live TV, the cockpit, the launchpad).
  */
 class WidgetActionActivity : Activity() {
