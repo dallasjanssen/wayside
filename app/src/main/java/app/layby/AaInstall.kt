@@ -23,7 +23,7 @@ object AaInstall {
     /** [isFix]: false for a plain update (the update banner), which must not count as a fix attempt. */
     fun start(a: Activity, isFix: Boolean = true) {
         // Android asks once to allow Layby to install apps (only Layby itself, here).
-        if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
+        if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls() && !ShizukuInstall.ready()) {
             // Remember what was asked: when the user comes back with the permission on, it carries on by itself.
             a.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putString("aa_pending", if (isFix) "fix" else "update").putLong("aa_pending_at", System.currentTimeMillis()).apply()
             Toast.makeText(a, tr("Allow Layby to install apps, then come back: it carries on by itself"), Toast.LENGTH_LONG).show()
@@ -111,11 +111,18 @@ object AaInstall {
         val now = System.currentTimeMillis()
         sp.edit().putLong("aa_fix_at", nextAttempt(sp.getLong("aa_fix_at", 0L), if (isFix) Step.FIX_OPENED else Step.UPDATE_OPENED, now))
             .putBoolean("aa_fix_cancelled", false).apply()
-        try { a.startActivityForResult(i, REQ_INSTALL) } catch (e: Exception) {
-            sp.edit().putLong("aa_fix_at", nextAttempt(sp.getLong("aa_fix_at", 0L), Step.OPEN_FAILED, now)).apply()
-            Toast.makeText(a, tr("Couldn't prepare the install. Try again."), Toast.LENGTH_LONG).show()
+        fun openNormally() {
+            try { a.startActivityForResult(i, REQ_INSTALL) } catch (e: Exception) {
+                sp.edit().putLong("aa_fix_at", nextAttempt(sp.getLong("aa_fix_at", 0L), Step.OPEN_FAILED, now)).apply()
+                Toast.makeText(a, tr("Couldn't prepare the install. Try again."), Toast.LENGTH_LONG).show()
+            }
         }
+        // With Shizuku running, updates go through it too: otherwise the next update would undo the fix.
+        if (ShizukuInstall.ready()) ShizukuInstall.openInstaller(a, uri) { ok -> if (!ok) openNormally() } else openNormally()
     }
+
+    /** Only for the emulator check: this app's own APK, ready for Android's installer to read. */
+    internal fun ownForTest(a: Activity): Uri? = own(a)?.let { fileUri(a, it) }
 
     const val AAAI = "https://github.com/pablosguajardo/AAAI"
     const val REQ_INSTALL = 4711
@@ -161,7 +168,7 @@ object AaInstall {
     fun confirmIfFixed(c: Context) {
         val sp = c.getSharedPreferences("ui", Context.MODE_PRIVATE)
         val done = sp.getLong("aa_fix_done", 0L)
-        val ok = Diagnostics.installerLooksOk(Diagnostics.installer(c))
+        val ok = Diagnostics.aaAccepts(c)
         if (!shouldConfirm(done, sp.getLong("aa_fix_confirmed", 0L), ok, shown = true)) return
         sp.edit().putLong("aa_fix_confirmed", done).putBoolean("aa_next_step", false).putBoolean("aa_confirmed_card", true).apply()
     }
@@ -195,7 +202,7 @@ object AaInstall {
         val sp = c.getSharedPreferences("ui", Context.MODE_PRIVATE)
         val at = completedAttempt(c)
         if (at == 0L || sp.getLong("aa_fix_reported", 0L) == at) return
-        val ok = Diagnostics.installerLooksOk(Diagnostics.installer(c))
+        val ok = Diagnostics.aaAccepts(c)
         sp.edit().putLong("aa_fix_reported", at).putLong("aa_fix_done", at) // the reinstall completed: kept for aa_fix_confirmed
             .putInt("aa_fix_fails", nextFails(sp.getInt("aa_fix_fails", 0), ok)).apply()
         if (ok) sp.edit().putBoolean("aa_next_step", true).apply()

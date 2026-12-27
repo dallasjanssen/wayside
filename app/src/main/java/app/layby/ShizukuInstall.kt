@@ -9,21 +9,25 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import rikka.shizuku.Shizuku
-import java.io.File
 
 /**
- * "Fix with Shizuku" (4.1.0-beta6): Layby reinstalls itself through Shizuku, which runs commands with the same rights
- * as a computer connected by USB (ADB). Like `adb install -i com.android.vending`, Android then records Google Play
- * as the installer, which is what Android Auto checks. This works where "Fix now" is ignored: on most phones that
- * aren't Samsung (Pixel, Xiaomi, Motorola, OnePlus, Nothing…), see AaInstall.brandRisk.
+ * "Fix with Shizuku": Wayside reinstalls itself through Android's own installer screen, opened with the rights
+ * Shizuku has (the same as a computer connected by USB). Android then records two things, and Android Auto wants both:
+ * installed by Google Play (kept only when an app with those rights asks) and started by Android's installer.
+ * Running "pm install" through Shizuku, as Layby 5.0 does, gets only the first: the install then counts as started by
+ * the shell, which current Android Auto versions refuse. The same method as UnknownAuto and KingInstaller.
  *
- * Only Layby's own installed APK is reinstalled (same version, same signature: nothing is lost), only after the user
- * taps the button and allows Layby in Shizuku. No other command is ever run through Shizuku.
+ * Works on Android 15 and newer. Older versions check the app that waits for the answer, so there the installer is
+ * opened the ordinary way.
+ *
+ * Only this app is ever installed, only after the user taps the button and allows it in Shizuku, and Android still
+ * asks before installing. No other command is ever run through Shizuku.
  */
 object ShizukuInstall {
     private const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
     const val SHIZUKU_PAGE = "https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api"
     private const val REQ = 4207
+    private const val APK_TYPE = "application/vnd.android.package-archive"
 
     fun installed(c: Context): Boolean = try { c.packageManager.getPackageInfo(SHIZUKU_PKG, 0); true } catch (_: Exception) { false }
     private fun running(): Boolean = try { Shizuku.pingBinder() } catch (_: Throwable) { false }
@@ -56,29 +60,61 @@ object ShizukuInstall {
     }
 
     private fun confirm(a: Activity) = explain(a, tr("Fix with Shizuku"),
-        tr("Layby reinstalls itself now, the way Android Auto expects. Your settings and logins stay. Layby closes for a moment: open it again afterwards."),
+        "Android asks whether to update Wayside: tap Update, and Install anyway if Play Protect asks. Your settings and logins stay. Wayside closes for a moment: open it again afterwards.",
         tr("Reinstall")) { reinstall(a) }
 
-    private fun reinstall(a: Activity) {
-        val apk = File(a.applicationInfo.sourceDir)
-        // The same bookkeeping as "Fix now": on the next start Layby reports whether Android now says Google Play.
-        a.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putLong("aa_fix_at", System.currentTimeMillis()).putBoolean("aa_fix_cancelled", false).apply()
-        Toast.makeText(a, tr("Reinstalling Layby…"), Toast.LENGTH_SHORT).show()
+    private fun reinstall(a: Activity) = AaInstall.start(a)
+
+    /** Shizuku is running, allowed, and this Android version takes the installer opened this way. */
+    fun ready(): Boolean = Build.VERSION.SDK_INT >= 35 && running() && allowed()
+
+    private const val GOOGLE_INSTALLER = "com.google.android.packageinstaller"
+    private const val AOSP_INSTALLER = "com.android.packageinstaller"
+
+    /** The phone's own installer screen: Google's when there is one, as Android Auto looks for that name. */
+    private fun installerScreen(c: Context, apk: Uri): android.content.ComponentName? {
+        @Suppress("DEPRECATION")
+        val i = Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(apk, APK_TYPE)
+        return c.packageManager.queryIntentActivities(i, PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo }
+            .filter { it.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 }
+            .minByOrNull { when (it.packageName) { GOOGLE_INSTALLER -> 0; AOSP_INSTALLER -> 1; else -> 2 } }
+            ?.let { android.content.ComponentName(it.packageName, it.name) }
+    }
+
+    /** The command that opens the installer on [apk], naming Google Play. Lets the installer and the shell read the file first. */
+    internal fun command(c: Context, apk: Uri): List<String>? {
+        val screen = installerScreen(c, apk) ?: return null
+        for (p in setOf(screen.packageName, GOOGLE_INSTALLER, AOSP_INSTALLER, "com.android.shell"))
+            try { c.grantUriPermission(p, apk, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {} // not on this phone
+        return listOf("am", "start", "-n", screen.flattenToString(), "-a", "android.intent.action.INSTALL_PACKAGE",
+            "-d", apk.toString(), "-t", APK_TYPE,
+            "--es", "android.intent.extra.INSTALLER_PACKAGE_NAME", "com.android.vending",
+            "--ez", "android.intent.extra.NOT_UNKNOWN_SOURCE", "true",
+            "--es", "android.intent.extra.REFERRER_NAME", "android-app://com.android.vending")
+    }
+
+    /** Opens Android's installer on [apk]; [done] says whether it opened (on the main thread). */
+    fun openInstaller(a: Activity, apk: Uri, done: (Boolean) -> Unit) {
+        val cmd = command(a, apk) ?: return done(false)
         Net.io.execute {
-            val out = try { run(arrayOf("pm", "install", "-r", "-i", "com.android.vending", "-S", apk.length().toString()), apk) } catch (e: Throwable) { "error: " + (e.message ?: e.javaClass.simpleName) }
-            // On success Android replaces Layby and closes it, so this is reached only when something went wrong.
-            a.runOnUiThread { if (!out.contains("Success")) failed(a, out) }
+            val out = try {
+                // Shizuku started with root: the installer doesn't take a file from root, so become the shell first.
+                run(if (Shizuku.getUid() == 0) listOf("su", "2000", "-c", cmd.joinToString(" ") { "'$it'" }) else cmd)
+            } catch (e: Throwable) { "Error: " + (e.message ?: e.javaClass.simpleName) }
+            val ok = out.contains("Starting") && !out.contains("Error")
+            if (!ok) android.util.Log.w("Wayside", "Installer didn't open through Shizuku: $out")
+            a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) done(ok) }
         }
     }
 
-    /** Runs one command through Shizuku with [input] as its standard input; returns what it printed. */
-    private fun run(cmd: Array<String>, input: File): String {
+    /** Runs one command through Shizuku; returns what it printed. */
+    private fun run(cmd: List<String>): String {
         // Shizuku's process call isn't public in its library since version 12; it's the documented way all
         // installer apps use, reached here directly.
         val m = Shizuku::class.java.getDeclaredMethod("newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java)
         m.isAccessible = true
-        val p = m.invoke(null, cmd, null, null) as Process
-        p.outputStream.use { o -> input.inputStream().use { it.copyTo(o) } }
+        val p = m.invoke(null, cmd.toTypedArray(), null, null) as Process
+        p.outputStream.close()
         val text = (p.inputStream.bufferedReader().readText() + "\n" + p.errorStream.bufferedReader().readText()).trim()
         p.waitFor()
         return text

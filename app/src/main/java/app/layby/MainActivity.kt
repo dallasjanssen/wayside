@@ -104,7 +104,7 @@ class MainActivity : AppCompatActivity() {
     private var userPicked = false
 
     /** Hidden only when the user taps "It works, hide" (per installer, so it comes back if Layby is reinstalled badly). */
-    private fun installerHideKey() = "installer_warn_hidden_" + (Diagnostics.installer(this) ?: "none")
+    private fun installerHideKey() = "installer_warn_hidden_" + (Diagnostics.installer(this) ?: "none") + "_" + (Diagnostics.initiator(this) ?: "none")
 
     /** The update notification's tap: install the new version at once, the way Android Auto expects. Once per tap. */
     private fun installFromNotification(i: Intent?) {
@@ -114,7 +114,7 @@ class MainActivity : AppCompatActivity() {
         if (Updates.available(this) != null) AaInstall.start(this, isFix = false)
     }
 
-    private fun installerWarning() = !XposedState.active() && !Diagnostics.installerLooksOk(Diagnostics.installer(this)) &&
+    private fun installerWarning() = !XposedState.active() && !Diagnostics.aaAccepts(this) &&
         !getSharedPreferences("ui", MODE_PRIVATE).getBoolean(installerHideKey(), false)
 
     private fun allTexts(v: View): List<TextView> = when (v) {
@@ -263,7 +263,6 @@ class MainActivity : AppCompatActivity() {
 
         // Installed (or updated) without one of the installers: Android Auto then hides Layby. First thing on the
         // page, with the fix right there: Layby reinstalls itself through Android's installer as if from Google Play.
-        val inst = Diagnostics.installer(this)
         val hideKey = installerHideKey()
         refreshInstallerBanner()
         if (AaInstall.confirmedCardPending(this)) {
@@ -299,7 +298,7 @@ class MainActivity : AppCompatActivity() {
                 else if (failed) tr("The automatic fix didn't work on this phone: Android kept the old installer. Install Layby with the free AAAI app instead (or AA Enabler, UnknownAuto, KingInstaller): it installs Layby the way Android Auto expects and tells you about updates.")
                 else if (risk == 2) tr("On %1\$s phones, Android usually ignores Layby's automatic fix. Fix it with the free Shizuku app instead: Layby reinstalls itself the way Android Auto expects, and nothing is lost. The installer apps below work too.", AaInstall.brandName())
                 else tr("Installed by %1\$s, so Layby doesn't show up in the car. Tap Fix now: Layby reinstalls itself the way Android Auto expects. Nothing is lost.",
-                    Diagnostics.installerName(inst)) + " " + (if (risk == 1) tr("On some %1\$s phones it doesn't work: then use the free AAAI app.", AaInstall.brandName())
+                    Diagnostics.installedBy(this)) + " " + (if (risk == 1) tr("On some %1\$s phones it doesn't work: then use the free AAAI app.", AaInstall.brandName())
                     else tr("Experimental: it may not work on every phone.")), null))
             (card.getChildAt(card.childCount - 1) as? ViewGroup)?.let { allTexts(it).forEach { t -> t.maxLines = 12 } }
             u.addRow(card, LinearLayout(this).apply {

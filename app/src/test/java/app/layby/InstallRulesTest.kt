@@ -35,4 +35,14 @@ class InstallRulesTest {
         assertThat(Diagnostics.installerLooksOk(null)).isFalse()
         assertThat(Diagnostics.installerLooksOk("")).isFalse()
     }
+
+    @Test fun androidAutoRefusesInstallsStartedByTheShell() {
+        val play = "com.android.vending"
+        assertThat(Diagnostics.aaAccepts(play, "com.google.android.packageinstaller")).isTrue()
+        assertThat(Diagnostics.aaAccepts(play, play)).isTrue()
+        assertThat(Diagnostics.aaAccepts(play, null)).isTrue()
+        assertThat(Diagnostics.aaAccepts(play, "com.android.shell")).isFalse()
+        assertThat(Diagnostics.aaAccepts("org.fdroid.fdroid", "org.fdroid.fdroid")).isFalse()
+        assertThat(Diagnostics.aaAccepts("com.google.android.packageinstaller", "com.google.android.packageinstaller")).isFalse()
+    }
 }

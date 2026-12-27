@@ -270,13 +270,34 @@ object Diagnostics {
         else @Suppress("DEPRECATION") c.packageManager.getInstallerPackageName(c.packageName)
     } catch (e: Exception) { null }
 
-    /** Android Auto lists sideloaded apps only when they look installed by Google Play (what AA Enabler & co. do). */
+    /** The app that started the install ("requested by"), or null when Android doesn't say (Android 10 and older). */
+    fun initiator(c: Context): String? = try {
+        if (Build.VERSION.SDK_INT >= 30) c.packageManager.getInstallSourceInfo(c.packageName).initiatingPackageName else null
+    } catch (e: Exception) { null }
+
+    /**
+     * Will Android Auto list this app? It checks two things: the recorded installer must be Google Play, and the
+     * install must have been started by Android's own installer (or Google Play). An install started from a computer
+     * or the shell ("com.android.shell") is refused even when it names Google Play as the installer.
+     */
+    fun aaAccepts(installer: String?, initiator: String?): Boolean =
+        installerLooksOk(installer) && (initiator == null || installerLooksOk(initiator) || initiator.contains("packageinstaller"))
+    fun aaAccepts(c: Context): Boolean = aaAccepts(installer(c), initiator(c))
+
+    /** Who installed it, naming the shell when that's what Android Auto objects to. */
+    fun installedBy(c: Context): String {
+        val i = installer(c)
+        return if (installerLooksOk(i) && !aaAccepts(c)) tr("a computer or Shizuku command (Android Auto refuses those)") else installerName(i)
+    }
+
+    /** The recorded installer is Google Play. Only half of Android Auto's check: see [aaAccepts]. */
     fun installerLooksOk(pkg: String?) = pkg == "com.android.vending" || pkg == "com.google.android.feedback"
 
     fun installerName(pkg: String?) = when (pkg) {
         null -> tr("an unknown app")
         "com.android.vending" -> tr("Google Play (as Android Auto expects)")
         "com.google.android.packageinstaller", "com.android.packageinstaller" -> tr("Android's file installer")
+        "org.fdroid.fdroid", "org.fdroid.basic" -> "F-Droid"
         else -> pkg
     }
 
@@ -291,7 +312,7 @@ object Diagnostics {
         appendLine("- Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         appendLine("- Android Auto: ${versionOf(c, "com.google.android.projection.gearhead")}")
         appendLine("- Browser engine (WebView): ${webViewVersion()}")
-        appendLine("- Installed by: ${installerName(installer(c))}")
+        appendLine("- Installed by: ${installer(c) ?: "unknown"}, started by ${initiator(c) ?: "unknown"} (Android Auto ${if (aaAccepts(c)) "should list it" else "will hide it"})")
         appendLine("- Setup check: ${SetupCheck.summary(c)}")
         appendLine("- Services: ${Sites.load(c).joinToString { it.name + if (it.desktop) " (computer)" else " (phone)" }.ifBlank { "none" }}")
         CrashLog.last(c)?.let { appendLine("- Last crash: ${it.lines().firstOrNull()?.take(200)}") }

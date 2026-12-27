@@ -32,6 +32,11 @@ class CarSelfTestActivity : Activity() {
         // hold plain characters (no folders, no "../"), and sizes stay within real car screens, so another app
         // can't write elsewhere in Layby's folder or make it run out of memory.
         val name = intent.getStringExtra("name")?.replace(Regex("[^A-Za-z0-9_-]"), "_")?.take(60)?.ifEmpty { null }
+        // "Fix with Shizuku" on the emulator: prints the command, which the script runs with a computer's rights.
+        if (intent.getBooleanExtra("installer", false) && onEmulator()) {
+            AaInstall.ownForTest(this)?.let { ShizukuInstall.command(this, it) }?.let { Log.i("WaysideInstaller", it.joinToString(" ")) }
+            return
+        }
         val w = (intent.getIntExtra("w", 1280)).coerceIn(200, 2600)
         val h = (intent.getIntExtra("h", 720)).coerceIn(200, 2000)
         val dpi = (intent.getIntExtra("dpi", 160)).coerceIn(80, 640)
