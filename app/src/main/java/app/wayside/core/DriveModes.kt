@@ -1,13 +1,13 @@
 package app.wayside.core
 
 /**
- * 5.0: the three screens while driving — the music bar ("music"), the cockpit's drive view ("cockpit") and the
+ * 5.0: the car screen's pages — home ("home"), the music bar ("music"), the cockpit ("cockpit") and the
  * calm clock ("clock"). Also the clock screen's choices: clock style, the small pieces shown, background.
  * Pure logic, written for Wayside (MIT).
  */
 object DriveModes {
     const val PREF = "drive_mode"
-    /** "home" = Wayside's own home (the tiles), also while driving: everything that isn't for driving stays locked there. */
+    /** "home" = Wayside's own home (the tiles). */
     val MODES = listOf("home", "music", "cockpit", "clock")
 
     /** The modes this phone offers: the cockpit only when its section is on. */

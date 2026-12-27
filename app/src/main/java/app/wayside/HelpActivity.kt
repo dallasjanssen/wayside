@@ -70,7 +70,6 @@ class HelpActivity : AppCompatActivity() {
             "3. Still not on the car?" to "Uninstall Wayside, clear Android Auto's storage (Settings › Apps › Android Auto › Storage › Clear cache), then install again with step 1.",
             "\"Android could not parse this APK\"" to "The file was incomplete or the wrong one. Download it again, wait until it's finished (about 8 MB), and pick it from Downloads.",
             "Sound but no picture?" to "Wayside draws with Android Auto's own screen, so it works on Android 15 and 16. If the screen stays black, open Wayside on the phone once, then reconnect the car.",
-            "Picture hidden while driving" to "That's on purpose: the picture only shows when the car is parked. Sound and the steering-wheel buttons keep working.",
             "The notification access switch is grey" to "Android protects that setting for apps installed from outside a store (\"Controlled by restricted setting\"). Open Settings › Apps › Wayside › ⋮ › Allow restricted settings, then turn notification access on.",
             "A panel covers part of the car screen" to "On wide screens Android Auto can show a side panel (music, widgets) next to Wayside: Wayside moves beside it. Some cars show Android Auto in a window instead of the whole screen: that's the car's choice.",
             "Web pages black on the car, but Wayside's buttons work" to "On some phones the screen behind the steering wheel takes what the web page needs. In Settings › Car screen, turn Screen behind the steering wheel off (or set \"Ask the car: off\"), turn off the moving background in Preferences, then reconnect the car.",
@@ -169,11 +168,9 @@ class HelpActivity : AppCompatActivity() {
     private var devTaps = 0
     private var devTapAt = 0L
 
-    /** Hidden developer menu (5 taps on the version). Testing aids only: nothing here can show video while moving. */
+    /** Hidden developer menu (5 taps on the version). Testing aids only. */
     private fun developerMenu() {
-        val pretend = CarController.pretendDriving
         val items = arrayOf(
-            "Pretend to be driving: " + if (pretend) "on" else "off",
             "Car state now",
             "Last crash",
             "Setup check summary",
@@ -181,11 +178,9 @@ class HelpActivity : AppCompatActivity() {
         AlertDialog.Builder(this).setTitle("Developer menu")
             .setItems(items) { _, i ->
                 when (i) {
-                    0 -> { CarController.pretendDriving = !pretend
-                        toast(if (!pretend) "The car screen now behaves as if moving, until you turn this off or Wayside restarts" else "Back to the real speed") }
-                    1 -> showText("Car state now", CarController.debugState())
-                    2 -> showText("Last crash", CrashLog.last(this) ?: "No crash recorded")
-                    3 -> showText("Setup check summary", SetupCheck.summary(this))
+                    0 -> showText("Car state now", CarController.debugState())
+                    1 -> showText("Last crash", CrashLog.last(this) ?: "No crash recorded")
+                    2 -> showText("Setup check summary", SetupCheck.summary(this))
                 }
             }
             .setNegativeButton("Close", null).show()

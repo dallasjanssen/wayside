@@ -38,10 +38,10 @@ object Permissions {
 
     fun all(): List<Perm> = listOf(
         Perm("location", tr("Location"),
-            tr("Tells parked from driving on cars that don't share their speed, and the local weather on the cockpits. Approximate is enough."),
+            tr("Speed from GPS on cars that don't share it, and the local weather on the cockpits. Approximate is enough."),
             ALL_FAMILIES, arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)),
         Perm("car", tr("Car data"),
-            tr("Speed, so video stops when you drive; battery or fuel and range for the cockpits and charging. Android Auto asks on the car screen."),
+            tr("Speed for the cockpits; battery or fuel and range for the cockpits and charging. Android Auto asks on the car screen."),
             ALL_FAMILIES, arrayOf("com.google.android.gms.permission.CAR_SPEED"), onCarOnly = true),
         Perm("videos", tr("Phone videos"),
             tr("Plays the videos saved on this phone on the car screen, parked."),

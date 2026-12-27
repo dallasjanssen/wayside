@@ -89,10 +89,6 @@ class CockpitPlayer(ctx: Context) : LinearLayout(ctx) {
         if (lp.width != w) { lp.width = w; layoutParams = lp }
     }
 
-    /** The strip is the same parked and moving. */
-    @Suppress("UNUSED_PARAMETER")
-    fun setDriving(driving: Boolean, animate: Boolean = true) { size() }
-
     /** Called about once a second while the cockpit is on screen. */
     fun refresh() {
         val ui = CarController.ui

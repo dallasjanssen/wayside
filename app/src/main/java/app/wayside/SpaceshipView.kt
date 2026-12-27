@@ -66,10 +66,8 @@ class SpaceshipView(ctx: Context) : FrameLayout(ctx), SensorEventListener {
 
     private val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private var listening = false
-    private var driving = false
-    fun setDriving(on: Boolean) { if (on != driving) { driving = on; player.setDriving(on); push() } }
 
-    /** The music player over the cockpit: big when parked, essential when moving. */
+    /** The music player over the cockpit. */
     private val player = CockpitPlayer(ctx)
     private var playerAt = 0L
 
@@ -105,7 +103,6 @@ class SpaceshipView(ctx: Context) : FrameLayout(ctx), SensorEventListener {
         addView(web, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(player, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL)
             .apply { bottomMargin = (12 * resources.displayMetrics.density).toInt() })
-        player.setDriving(driving, animate = false)
     }
 
     // ---------- lifecycle ----------
@@ -116,7 +113,7 @@ class SpaceshipView(ctx: Context) : FrameLayout(ctx), SensorEventListener {
             push()
             val now = SystemClock.uptimeMillis()
             if (now - playerAt > 1000) { playerAt = now; try { player.refresh() } catch (_: Exception) {}; fitAbovePlayer() }
-            postDelayed(this, if (driving) 250 else 50)
+            postDelayed(this, 50)
         }
     }
 
@@ -265,7 +262,6 @@ class SpaceshipView(ctx: Context) : FrameLayout(ctx), SensorEventListener {
             .put("fuel", CarController.energyPercent?.toDouble() ?: JSONObject.NULL)
             .put("range", CarController.rangeMeters?.let { it / 1000.0 * k } ?: JSONObject.NULL)
             .put("trip", tripMeters / 1000.0 * k).put("driveMin", (System.currentTimeMillis() - departed) / 60000)
-            .put("driving", driving)
             .put("night", night)
             .put("status", JSONObject().put("gps", gpsStatus()).put("gyro", sensorStatus(Sensor.TYPE_GYROSCOPE)).put("baro", sensorStatus(Sensor.TYPE_PRESSURE)))
             .put("theme", Prefs.sp(context).getString("cockpit_theme", "ship"))

@@ -30,8 +30,8 @@ class ShareActivity : Activity() {
             if (why == null) {
                 Toast.makeText(this, tr("Opened on the car screen"), Toast.LENGTH_SHORT).show()
             } else if (CarController.ui != null) {
-                CarController.pendingLink = u to desktop // moving: it opens once parked
-                Toast.makeText(this, tr("It opens on the car once you're parked"), Toast.LENGTH_LONG).show()
+                CarController.pendingLink = u to desktop
+                Toast.makeText(this, tr("It opens on the car as soon as Wayside is on the car screen"), Toast.LENGTH_LONG).show()
             } else {
                 CarController.pendingLink = u to desktop
                 Toast.makeText(this, tr("It opens on the car as soon as Wayside is on the car screen"), Toast.LENGTH_LONG).show()

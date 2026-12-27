@@ -21,14 +21,12 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * The phone as a launchpad for the car screen. Parked: a small remote, search, continue watching and every tile of the
- * car's home; tap one and it opens on the car. Driving: only a music player, the music apps, the next cockpit look and
- * the driving screen, for the passenger; the rest waits, marked "When parked". The car checks every command again
- * when it runs, so nothing here can open video while moving.
+ * The phone as a launchpad for the car screen: a small remote, what plays now, continue watching and every tile of the
+ * car's home; tap one and it opens on the car. The car checks every command again when it runs.
  */
 class LaunchpadView(private val a: Activity) : LinearLayout(a) {
     private var p = Look.of(a)
-    private var shown = ""          // what the page was built for: off / parked / driving + look
+    private var shown = ""          // what the page was built for: connected or not + look
     private var nowTitle: TextView? = null
     private var nowSub: TextView? = null
     private var nowArt: ImageView? = null
@@ -38,8 +36,8 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
     private var nowExtras: LinearLayout? = null
     private var nowSource: TextView? = null
     private var extrasKey = ""
-    /** Told whenever the car connects, parks or drives (MainActivity hides its tabs while driving). */
-    var onState: ((connected: Boolean, driving: Boolean) -> Unit)? = null
+    /** Told whenever the car connects or disconnects. */
+    var onState: ((connected: Boolean) -> Unit)? = null
 
     init {
         orientation = VERTICAL
@@ -57,9 +55,9 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
     fun refresh() {
         p = Look.of(a)
         val ui = CarController.ui
-        val state = when { ui == null -> "off"; CarController.isDriving -> "driving"; CarController.isSpeedUnknown -> "unknown"; else -> "parked" } + p.dark + WatchStore.version + Tiles.sectionsOff(a).sorted().joinToString()
+        val state = (if (ui == null) "off" else "in") + p.dark + WatchStore.version + Tiles.sectionsOff(a).sorted().joinToString()
         (parent as? View)?.setBackgroundColor(p.bg)
-        if (state != shown) { shown = state; build(ui); onState?.invoke(ui != null, ui != null && CarController.isDriving) }
+        if (state != shown) { shown = state; build(ui); onState?.invoke(ui != null) }
         updateNow(ui)
     }
 
@@ -67,22 +65,18 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
         removeAllViews()
         nowTitle = null; nowSub = null; nowArt = null; nowBar = null; nowPlayBtn = null; lastArt = null
         nowExtras = null; nowSource = null; extrasKey = ""
-        val driving = ui != null && CarController.isDriving
         // Header: name and the car's state
         addView(LinearLayout(a).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(text(tr("Wayside"), 24f, p.text, bold = true), LayoutParams(0, WRAP, 1f))
             val (label, bg, fg) = when {
                 ui == null -> Triple(tr("Car not connected"), p.lockedBg, p.lockedFg)
-                driving -> Triple(tr("Driving"), p.drivingBg, p.drivingFg)
-                CarController.isSpeedUnknown -> Triple(tr("Speed not available"), p.lockedBg, p.lockedFg)
-                else -> Triple(tr("Car connected · parked"), p.parkedBg, p.parkedFg)
+                else -> Triple(tr("Car connected"), p.parkedBg, p.parkedFg)
             }
             addView(text(label, 13f, fg, bold = true).apply { setPadding(dp(12), dp(6), dp(12), dp(6)); background = round(bg, 99) })
         })
         when {
             ui == null -> buildOff()
-            driving -> buildDriving()
             else -> buildParked()
         }
     }
@@ -97,7 +91,7 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
         }, lp(top = 14))
     }
 
-    // ---------- parked ----------
+    // ---------- connected ----------
 
     private fun buildParked() {
         // Remote for the car screen
@@ -137,21 +131,11 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
         // Every tile of the car's home
         addView(section(tr("Launchpad")))
         grid(Tiles.visible(a).map { it.key to it.label }, cols = 3) { (key, label) -> launchTile(key, label) }
-    }
 
-    // ---------- driving ----------
-
-    private fun buildDriving() {
-        addView(LinearLayout(a).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = round(p.noteBg, 14)
-            addView(text(tr("For the passenger: the driver doesn't use the phone. Video waits until you park."), 13f, p.noteFg))
-        }, lp(top = 10))
-
-        // The music player
+        // What plays now
+        addView(section(tr("What's playing")))
         addView(card().apply {
-            // Compact, so the whole driving page fits the phone's screen without scrolling.
+            // Compact, so the player fits the phone's screen without scrolling.
             setPadding(dp(14), dp(12), dp(14), dp(12))
             addView(LinearLayout(a).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -184,15 +168,13 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
             addView(nowExtras, lp(top = 8))
         }, lp(top = 10))
 
-        // Passenger actions
+        // Music and cockpit shortcuts
         val actions = listOfNotNull(
             Triple(tr("Switch music app"), R.drawable.ms_music, Look.MUSIC) to { pickMusicApp() },
             // only while Cockpit is on in Sections
             if (Tiles.on(a, "b:spaceship")) Triple(tr("Next cockpit look"), R.drawable.ms_rocket, Look.COCKPIT) to { CarController.ui?.cockpitNextLook(); Unit } else null,
-            Triple(tr("Driving screen"), R.drawable.ic_home, Look.SAVER) to { result(CarController.ui?.openFromPhone("home")) },
         )
-        // (What waits until parked is said in the note at the top: a row of locked tiles only made the page scroll.)
-        grid(actions, cols = 3, height = 92) { (t, act) -> bigTile(t.first, t.second, t.third, enabled = true, compact = true) { act() } }
+        if (actions.isNotEmpty()) grid(actions, cols = 3, height = 92) { (t, act) -> bigTile(t.first, t.second, t.third, enabled = true, compact = true) { act() } }
     }
 
     // ---------- the player ----------
@@ -267,7 +249,7 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
         nowPlayBtn?.setImageResource(if (on) R.drawable.ms_pause else R.drawable.ms_play)
     }
 
-    /** Pause, play, back and forward act on the same sound the player shows (Wayside's own video too, picture hidden). */
+    /** Pause, play, back and forward act on the same sound the player shows (Wayside's own video too). */
     private fun mediaPlayPause() {
         CarController.ui?.soundSource { own, ext ->
             if (own == null && ext != null) {
@@ -356,7 +338,7 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
         setOnClickListener { Haptics.tap(a); onClick() }
     }
 
-    /** Says on the phone why the car didn't open it (e.g. "When parked"); nothing when it worked. */
+    /** Says on the phone why the car didn't open it; nothing when it worked. */
     private fun result(why: String?) {
         if (CarController.ui == null) { Toast.makeText(a, tr("Car not connected"), Toast.LENGTH_SHORT).show(); refresh(); return }
         if (why != null) Toast.makeText(a, why, Toast.LENGTH_SHORT).show()
