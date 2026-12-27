@@ -9,7 +9,6 @@ import android.view.WindowManager
 import androidx.activity.addCallback
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -17,28 +16,22 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
-/** Phone screen: the launchpad for the car, and the settings (sign in to each service, send pages to the car, manage the list). */
+/** The phone's one main screen: anything that needs fixing, your sources and sites, and Settings. */
 class MainActivity : AppCompatActivity() {
     companion object {
         /** On the update notification: install straight away (AaInstall, as if from Google Play). */
         const val EXTRA_INSTALL_UPDATE = "install_update"
     }
+    /** Setup problems and updates, above everything else. */
     private lateinit var list: LinearLayout
+    /** Your sources, the Home Assistant button and Settings. */
+    private lateinit var sources: LinearLayout
     private var pad: LaunchpadView? = null
-    private var padScroll: ScrollView? = null
-    private var settingsScroll: ScrollView? = null
-    /** 5.0: Explore and Library, between Home (the launchpad) and Settings. */
-    private var exploreScroll: ScrollView? = null
-    private var libraryScroll: ScrollView? = null
-    private var exploreList: LinearLayout? = null
-    private var libraryList: LinearLayout? = null
-    private var tabs: PhoneTabs? = null
-    /** 0 Home · 1 Explore · 2 Library · 3 Settings. */
-    private var tab = 0
-    private var nav: LinearLayout? = null
-    private var onPad = false
+    private var scroll: ScrollView? = null
     private lateinit var ui: PhoneUi
     private var carUi: CarUi? = null
+    /** Whether the phone is connected to Android Auto now (null = not known yet). */
+    private var carConnected: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,52 +46,26 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33 && !Prefs.sp(this).getBoolean(WelcomeActivity.NOTIFY_SEEN, false) && !WelcomeActivity.shouldShow(this)) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
         app.wayside.tv.TvHealthWorker.schedule(this)
         ui = PhoneUi(this)
-        buildTabs()
+        buildPage()
+        SetupCheck.watchCar(this, this) { c -> if (c != carConnected) { carConnected = c; window.decorView.post { render() } } }
     }
 
-    /** Two tabs: Launchpad (the phone as the car's remote) and Settings (everything that was here before). */
-    private fun buildTabs() {
+    private fun buildPage() {
         supportActionBar?.hide()
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(40)) }
-        val settings = ScrollView(this).apply { setBackgroundColor(PhoneUi.BG); addView(list) }
-        val lp = LaunchpadView(this)
-        val lps = ScrollView(this).apply { addView(lp) }
-        pad = lp; padScroll = lps; settingsScroll = settings
-        fun tabList() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(40)) }
-        exploreList = tabList(); libraryList = tabList()
-        exploreScroll = ScrollView(this).apply { setBackgroundColor(PhoneUi.BG); addView(exploreList) }
-        libraryScroll = ScrollView(this).apply { setBackgroundColor(PhoneUi.BG); addView(libraryList) }
-        tabs = PhoneTabs(this, ui)
-        val content = android.widget.FrameLayout(this).apply {
-            addView(lps, android.widget.FrameLayout.LayoutParams(-1, -1))
-            addView(exploreScroll, android.widget.FrameLayout.LayoutParams(-1, -1))
-            addView(libraryScroll, android.widget.FrameLayout.LayoutParams(-1, -1))
-            addView(settings, android.widget.FrameLayout.LayoutParams(-1, -1))
-        }
-        val bar = LinearLayout(this)
-        nav = bar
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        sources = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val lp = LaunchpadView(this, list, sources)
+        pad = lp
+        val page = ScrollView(this).apply { addView(lp) }
+        scroll = page
+        window.decorView.setBackgroundColor(Look.of(this).bg)
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
-            addView(buildInstallerBanner().also { banner = it }, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(bar, LinearLayout.LayoutParams(-1, ui.dp(60)))
+            addView(page, LinearLayout.LayoutParams(-1, -1))
         })
-        lp.onState = { connected ->
-            bar.visibility = android.view.View.VISIBLE
-            if (connected && !userPicked) showTab(true)
-            styleNav(); refreshInstallerBanner()
-        }
-        showTab(CarController.ui != null || intent.getBooleanExtra("launchpad", false))
-        intent.getIntExtra("tab", -1).takeIf { it in 0..3 }?.let { showTabN(it) } // a tab to open on (guide pictures, links)
         installFromNotification(intent)
     }
-
-    private fun renderTab() {
-        when (tab) { 1 -> exploreList?.let { tabs?.explore(it) }; 2 -> libraryList?.let { tabs?.library(it) } }
-    }
-
-    private var userPicked = false
 
     /** Hidden only when the user taps "It works, hide" (per installer, so it comes back if Wayside is reinstalled badly). */
     private fun installerHideKey() = "installer_warn_hidden_" + (Diagnostics.installer(this) ?: "none") + "_" + (Diagnostics.initiator(this) ?: "none")
@@ -120,69 +87,11 @@ class MainActivity : AppCompatActivity() {
         else -> emptyList()
     }
 
-    private var banner: LinearLayout? = null
-
-    /** The same warning, short, above both tabs: many people never open Settings. Hidden on
-     *  the Settings tab (the full card is there). */
-    private fun refreshInstallerBanner() {
-        val b = banner ?: return
-        val show = installerWarning() && onPad
-        b.visibility = if (show) View.VISIBLE else View.GONE
-    }
-
-    private fun buildInstallerBanner(): LinearLayout = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        setBackgroundColor(0xFF3A2A06.toInt())
-        setPadding(ui.dp(16), ui.dp(10), ui.dp(12), ui.dp(10))
-        addView(TextView(this@MainActivity).apply {
-            text = "⚠️  " + tr("Android Auto is hiding Wayside"); textSize = 14f
-            setTextColor(0xFFFFE08A.toInt()); setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        addView(ui.pill(tr("How to fix"), PhoneUi.GREEN, filled = true) { userPicked = true; showTab(false); settingsScroll?.scrollTo(0, 0) })
-        setOnClickListener { userPicked = true; showTab(false); settingsScroll?.scrollTo(0, 0) }
-    }
-
-    /** Home from the games list: back to the Launchpad tab. */
+    /** The widget's Launchpad shortcut and the update notification, with the screen already open. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent); setIntent(intent)
-        if (intent.getBooleanExtra("launchpad", false)) showTab(true)
+        if (intent.getBooleanExtra("launchpad", false)) scroll?.scrollTo(0, 0)
         installFromNotification(intent)
-    }
-
-    private fun showTab(launchpad: Boolean) = showTabN(if (launchpad) 0 else 3)
-
-    private fun showTabN(n: Int) {
-        tab = n
-        val launchpad = n == 0
-        onPad = launchpad
-        padScroll?.visibility = if (n == 0) android.view.View.VISIBLE else android.view.View.GONE
-        exploreScroll?.visibility = if (n == 1) android.view.View.VISIBLE else android.view.View.GONE
-        libraryScroll?.visibility = if (n == 2) android.view.View.VISIBLE else android.view.View.GONE
-        settingsScroll?.visibility = if (n == 3) android.view.View.VISIBLE else android.view.View.GONE
-        if (launchpad) pad?.start() else pad?.stop()
-        renderTab()
-        refreshInstallerBanner()
-        styleNav()
-    }
-
-    private fun styleNav() {
-        val bar = nav ?: return
-        val p = if (onPad) Look.of(this) else Look.DARK
-        bar.removeAllViews()
-        bar.setBackgroundColor(if (onPad) p.card else 0xFF0D0F13.toInt())
-        window.decorView.setBackgroundColor(if (onPad) p.bg else PhoneUi.BG)
-        fun item(label: String, icon: Int, active: Boolean, go: () -> Unit) = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            val c = if (active) p.accentStrong.let { if (p.dark) p.accent else it } else p.muted
-            addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(icon); imageTintList = android.content.res.ColorStateList.valueOf(c) }, LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)))
-            addView(TextView(this@MainActivity).apply { text = label; textSize = 12f; setTextColor(c); gravity = Gravity.CENTER })
-            contentDescription = label
-            setOnClickListener { userPicked = true; go() }
-        }
-        bar.addView(item(tr("Home"), R.drawable.ms_tiles, tab == 0) { showTabN(0) }, LinearLayout.LayoutParams(0, -1, 1f))
-        bar.addView(item(tr("Explore"), R.drawable.ms_web, tab == 1) { showTabN(1) }, LinearLayout.LayoutParams(0, -1, 1f))
-        bar.addView(item(tr("Library"), R.drawable.ms_favorite, tab == 2) { showTabN(2) }, LinearLayout.LayoutParams(0, -1, 1f))
-        bar.addView(item(tr("Settings"), R.drawable.ms_edit, tab == 3) { showTabN(3) }, LinearLayout.LayoutParams(0, -1, 1f))
     }
 
     @Deprecated("Android's installer answers here")
@@ -193,7 +102,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::ui.isInitialized) renderTab() // favourites or history may have changed
         // First time: the welcome and set-up wizard (it marks the first run as done, even if skipped).
         // Back from "allow installing apps" with the Android Auto fix still to do: the fix carries on and the guide
         // waits, so it doesn't open behind the reinstall; it opens when Wayside comes back reinstalled.
@@ -203,7 +111,7 @@ class MainActivity : AppCompatActivity() {
         else if (carUi == null && Sites.isFirstRun(this)) Sites.save(this, Sites.load(this))
         if (carUi == null) AaInstall.resumePending(this)
         if (carUi == null) render()
-        if (carUi == null && onPad) pad?.start()
+        if (carUi == null) { pad?.rebuild(); pad?.start() } // sites, favourites or history may have changed
         if (carUi == null) Updates.check(this) { render() } // a quick look on GitHub, at most every 6 hours
     }
 
@@ -240,14 +148,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         if (!::list.isInitialized) return // opened on the car display: no phone page to draw
+        renderProblems()
+        renderSources()
+    }
+
+    private fun renderProblems() {
         list.removeAllViews()
         val u = ui
-        list.addView(u.title(tr("Settings"), tr("Your car, how Wayside works on it, and your preferences")))
 
         // Installed (or updated) without one of the installers: Android Auto then hides Wayside. First thing on the
         // page, with the fix right there: Wayside reinstalls itself through Android's installer as if from Google Play.
         val hideKey = installerHideKey()
-        refreshInstallerBanner()
         if (AaInstall.confirmedCardPending(this)) {
             val card = u.card()
             u.addRow(card, u.row(u.icon(emoji = "🚗"), tr("Wayside opened in Android Auto"), tr("The fix worked: Wayside is on the car screen."), null))
@@ -319,6 +230,18 @@ class MainActivity : AppCompatActivity() {
             list.addView(card, u.lp(4))
         }
 
+        // Setup check problems that keep Wayside off the car (the installer one has its own card above)
+        val broken = SetupCheck.items(this, carConnected).filter { it.ok == false && it.blocksCar }
+        if (broken.isNotEmpty()) {
+            val card = u.card()
+            broken.forEach { item ->
+                val fix = item.fix
+                val button = if (item.fixLabel != null && fix != null) arrayOf<View>(u.pill(item.fixLabel, PhoneUi.RED) { fix(this) }) else emptyArray()
+                u.addRow(card, u.row(u.icon(res = R.drawable.ms_shield, bg = PhoneUi.RED), item.title, item.detail, null, *button))
+            }
+            list.addView(card, u.lp(4))
+        }
+
         // A new version is out
         Updates.available(this)?.let { up ->
             val card = u.card()
@@ -336,185 +259,32 @@ class MainActivity : AppCompatActivity() {
             })
             list.addView(card, u.lp(4))
         }
+    }
 
-        // ---- Home Assistant button ----
-        list.addView(u.section("Home Assistant button"))
-        val hb = u.card()
+    private fun renderSources() {
+        sources.removeAllViews()
+        val u = ui
+        fun go(cls: Class<*>) = startActivity(Intent(this, cls))
+        sources.addView(u.section(tr("Your sources")))
+        val card = u.card()
+        fun source(section: String, title: String, sub: String, icon: Int, open: () -> Unit) {
+            if (Tiles.on(this, section)) u.addRow(card, u.row(u.icon(res = icon), title, sub, open, u.chevron()))
+        }
+        source("x:streaming", tr("Streaming services"), tr("Sign in once, send a service to the car"), R.drawable.ms_video) { go(StreamingActivity::class.java) }
+        source("b:tv", tr("Live TV"), tr("Channels, the guide, favourites and recordings"), R.drawable.ic_tv) { go(app.wayside.tv.PhoneLiveTvActivity::class.java) }
+        source("b:tv", tr("IPTV playlists"), tr("Add M3U or Xtream playlists, or import from Cable TV"), R.drawable.ms_folder) { go(app.wayside.tv.PhoneTvActivity::class.java) }
+        source("b:media", tr("My media"), tr("Your Jellyfin library"), R.drawable.ms_folder) { go(MediaServersActivity::class.java) }
+        source("b:videos", tr("Phone videos"), tr("Videos on this phone and in Google Drive, on the car"), R.drawable.ms_video) { go(PickedVideosActivity::class.java) }
+        source("x:phone", tr("Phone apps and screen"), tr("Your phone's apps on the car"), R.drawable.ms_apps) { go(PhoneAppsActivity::class.java) }
         val set = GarageButton.isSet(this)
-        u.addRow(hb, u.row(u.icon(res = R.drawable.ic_garage), if (set) GarageButton.name(this) else "Garage or door",
+        u.addRow(card, u.row(u.icon(res = R.drawable.ic_garage), if (set) GarageButton.name(this) else "Garage or door",
             if (set) "On the car's home screen" + (if (GarageButton.confirm(this)) " · asks for a second tap" else " · works on the first tap")
             else "A button on the car screen that calls a Home Assistant webhook, parked or driving", { garageDialog() }, u.chevron()))
-        list.addView(hb)
+        sources.addView(card)
 
-        // ---- Settings: what changes how Wayside works on the car ----
-        list.addView(u.section(tr("Settings")))
-        val car = u.card()
-        val off = Tiles.SECTIONS.count { !Tiles.on(this, it.key) }
-        u.addRow(car, u.row(u.icon(res = R.drawable.ms_order, bg = PhoneUi.ACCENT), tr("Sections"),
-            if (off == 0) tr("Choose what Wayside shows: Live TV, streaming, videos and more") else tr("%1\$s turned off · tap to change", off),
-            { startActivity(Intent(this, SectionsActivity::class.java)) }, u.chevron()))
-        u.addRow(car, u.row(u.icon(res = R.drawable.ms_order), tr("Car screen tiles"), tr("Put the tiles in your order, hide the ones you don't use"),
-            { startActivity(Intent(this, TilesActivity::class.java)) }, u.chevron()))
-        u.addRow(car, u.row(u.icon(res = R.drawable.ms_apps), tr("Permissions"), tr("Location, phone videos and more, one at a time"),
-            { startActivity(Intent(this, WelcomeActivity::class.java).putExtra(WelcomeActivity.EXTRA_PAGE, WelcomeActivity.P_PERMS)) }, u.chevron()))
-        u.addRow(car, u.row(u.icon(res = R.drawable.ms_apps), tr("Notifications"), tr("Which ones Wayside sends"),
-            { startActivity(Intent(this, WelcomeActivity::class.java).putExtra(WelcomeActivity.EXTRA_PAGE, WelcomeActivity.P_NOTIFY)) }, u.chevron()))
-        val nav = NowPlaying.hasAccess(this)
-        u.addRow(car, u.row(u.icon(res = R.drawable.ms_screen), tr("Navigation turns behind the wheel"),
-            if (nav) tr("On · shows your navigation app's next turn on the screen behind the steering wheel") else tr("Tap to allow “notification access”, so Wayside can show your navigation app's next turn behind the steering wheel"),
-            { if (!NowPlaying.openAccessSettings(this)) toast(tr("Open Settings › Notifications › Notification access")) },
-            u.pill(if (nav) tr("On") else tr("Off"), if (nav) PhoneUi.GREEN else PhoneUi.MUTED, filled = nav) {
-                if (!NowPlaying.openAccessSettings(this)) toast(tr("Open Settings › Notifications › Notification access"))
-            }))
-        val mc = WaysideMediaService.enabled(this)
-        u.addRow(car, u.row(u.icon(res = R.drawable.ic_fill), tr("Wayside in Android Auto's media list"),
-            tr("What plays in Wayside on Android Auto's media card, next to Waze or Maps. Reconnect the car after switching."), null,
-            u.pill(if (mc) tr("On") else tr("Off"), if (mc) PhoneUi.GREEN else PhoneUi.MUTED, filled = mc) { WaysideMediaService.setEnabled(this, !mc); render() }))
-        list.addView(car)
-
-        list.addView(u.section(tr("Car screen")))
-        val scr = u.card()
-        val pct = (Prefs.carScale(this) * 100).toInt()
-        u.addRow(scr, u.row(u.icon(res = R.drawable.ms_zoom), tr("Size: %1\$s%%", pct), tr("Applies the next time you connect to the car"), null,
-            u.pill("−", PhoneUi.BLUE) { changeScale(-0.1f) }, u.pill("+", PhoneUi.BLUE) { changeScale(0.1f) }))
-        val mg = Prefs.carMargins(this)
-        u.addRow(scr, u.row(u.icon(res = R.drawable.ms_screen), tr("Car screen margins"),
-            if (mg.all { it == 0 }) tr("If Android Auto covers part of Wayside, move it inward") else tr("Left %1\$s · top %2\$s · right %3\$s · bottom %4\$s", mg[0], mg[1], mg[2], mg[3]),
-            { pickMargins() }, u.chevron()))
-        val vf = Prefs.sp(this).getBoolean("video_fill", true)
-        u.addRow(scr, u.row(u.icon(res = R.drawable.ic_fill), tr("Videos fill the screen"),
-            tr("When a programme starts, it takes the whole car screen. ✕ or Back brings the buttons back."), null,
-            u.pill(if (vf) tr("On") else tr("Off"), if (vf) PhoneUi.GREEN else PhoneUi.MUTED, filled = vf) { Prefs.sp(this).edit().putBoolean("video_fill", !vf).apply(); render() }))
-        val next = Prefs.sp(this).getString("skip_mode", "seek") == "next"
-        u.addRow(scr, u.row(u.icon(res = R.drawable.ms_rocket, bg = 0xFF5E35B1.toInt()), tr("Next/previous buttons in videos"),
-            tr("The steering wheel's skip buttons on YouTube: jump 30 seconds, or go to the next video. Other sites always jump."), null,
-            u.pill(if (next) tr("Next video") else tr("Jump 30 s"), PhoneUi.BLUE, filled = true) {
-                Prefs.sp(this).edit().putString("skip_mode", if (next) "seek" else "next").apply(); render()
-            }))
-        u.addRow(scr, u.row(u.icon(res = SideButton.icon(this)), tr("Second side button"), SideButton.label(this), {
-            val ch = SideButton.choices(this); val cur = SideButton.get(this)
-            android.app.AlertDialog.Builder(this).setTitle(tr("Second side button"))
-                .setSingleChoiceItems(ch.map { it.second }.toTypedArray(), ch.indexOfFirst { it.first == cur }) { d, i -> SideButton.set(this, ch[i].first); d.dismiss(); render() }
-                .setNegativeButton(tr("Cancel"), null).show()
-        }, u.chevron()))
-        val nm = Night.mode(this)
-        u.addRow(scr, u.row(u.icon(res = R.drawable.ms_rocket, bg = 0xFF1A237E.toInt()), tr("Night mode on the car"),
-            when (nm) { Night.NIGHT -> tr("Always night colours"); Night.DAY -> tr("Always day colours")
-                else -> tr("Automatic · follows the car (its lights), else sunset where you are") },
-            { Night.setMode(this, (nm + 1) % 3); render() },
-            u.pill(when (nm) { Night.NIGHT -> tr("Night"); Night.DAY -> tr("Day"); else -> tr("Auto") }, PhoneUi.BLUE, filled = true) { Night.setMode(this, (nm + 1) % 3); render() }))
-        val claim = Prefs.sp(this).getBoolean("cluster_claim", false)
-        val cl = Cluster.wanted(this)
-        u.addRow(scr, u.row(u.icon(res = R.drawable.ms_rocket, bg = if (Cluster.active) PhoneUi.GREEN else 0xFF37474F.toInt()), tr("Screen behind the steering wheel"),
-            if (!cl) tr("Off: Google Maps keeps the screen behind the wheel and its turn messages while Wayside is open.") +
-                (if (Cluster.pending) " " + tr("Changes the next time you connect.") else "")
-            else (if (Cluster.active) tr("Shown on the car now.") + " " else "") +
-                tr("Wayside shows what plays there, on cars that offer it. While Wayside is open, Google Maps leaves that screen.") +
-                (if (Cluster.pending) " " + tr("Changes the next time you connect.") else ""),
-            { Cluster.setWanted(this, !cl); render() },
-            u.pill(if (cl) tr("On") else tr("Off"), if (cl) PhoneUi.GREEN else PhoneUi.MUTED, filled = cl) { Cluster.setWanted(this, !cl); render() }))
-        if (cl) u.addRow(scr, u.row(u.icon(res = R.drawable.ms_rocket, bg = 0xFF37474F.toInt()), tr("Ask the car"),
-            tr("If nothing appears behind the wheel: the car then treats Wayside as the navigation app, which stops a Google Maps route.") + " " +
-                tr("On some phones it makes web pages black on the car: if that happens, turn it off."),
-            null,
-            u.pill(if (claim) tr("Ask the car: on") else tr("Ask the car: off"), if (claim) PhoneUi.GREEN else PhoneUi.MUTED, filled = claim) {
-                Prefs.sp(this).edit().putBoolean("cluster_claim", !claim).apply(); render()
-            }))
-        list.addView(scr)
-
-        // ---- Preferences: how Wayside looks and talks to you ----
-        list.addView(u.section(tr("Preferences")))
-        val pref = u.card()
-        val langName = L10n.LANGUAGES[L10n.chosen(this)].takeUnless { it.isNullOrEmpty() } ?: tr("Phone's language")
-        u.addRow(pref, u.row(u.icon(res = R.drawable.ms_web, bg = 0xFF3949AB.toInt()), tr("Language"), langName, { chooseLanguage() }, u.chevron()))
-        val moving = AmbientView.isOn(this)
-        u.addRow(pref, u.row(u.icon(res = R.drawable.ms_landscape, bg = 0xFF2A2F6B.toInt()), tr("Moving background"),
-            tr("Soft waves of light behind the car's home screen"), null,
-            u.pill(if (moving) tr("On") else tr("Off"), if (moving) PhoneUi.GREEN else PhoneUi.MUTED, filled = moving) { AmbientView.setOn(this, !moving); render() }))
-        val hap = Haptics.on(this)
-        u.addRow(pref, u.row(u.icon(emoji = "📳"), tr("Vibration on the phone"),
-            tr("A short tick when you press a button for the car"), null,
-            u.pill(if (hap) tr("On") else tr("Off"), if (hap) PhoneUi.GREEN else PhoneUi.MUTED, filled = hap) { Haptics.set(this, !hap); if (!hap) Haptics.tap(this); render() }))
-        val beta = Updates.beta(this)
-        if (Updates.fromStore(this)) u.addRow(pref, u.row(u.icon(res = R.drawable.ms_update, bg = 0xFF8E44AD.toInt()), tr("Updates"),
-            tr("Updates come from the app you installed Wayside with")))
-        else u.addRow(pref, u.row(u.icon(res = R.drawable.ms_update, bg = 0xFF8E44AD.toInt()), tr("Beta versions"),
-            if (beta) tr("On · you get test versions first. They can have bugs: report them with “Report a problem”.") else tr("Off · you only get finished versions"), null,
-            u.pill(if (beta) tr("On") else tr("Off"), if (beta) PhoneUi.GREEN else PhoneUi.MUTED, filled = beta) {
-                Updates.setBeta(this, !beta)
-                Updates.check(this, force = true) { toast(tr("Wayside %1\$s is available", it.version)) }
-                render()
-            }))
-        if (Tiles.on(this, "x:continue") && Tiles.on(this, "x:streaming")) u.addRow(pref, u.row(u.icon(res = R.drawable.ms_clear), tr("Clear “Continue watching”"), null, {
-            WatchStore.clear(this); toast(tr("Cleared"))
-        }))
-        list.addView(pref)
-
-        // ---- Backup and export ----
-        list.addView(u.section(tr("Backup and export")))
-        val bk = u.card()
-        u.addRow(bk, u.row(u.icon(res = R.drawable.ms_folder, bg = PhoneUi.GREEN), tr("Export everything"),
-            tr("Settings, services, tiles, TV sources, in one file. Sign-ins aren't included; on another phone, add your Google Drive videos again."), null,
-            u.pill(tr("Export"), PhoneUi.GREEN, filled = true) { saveBackup.launch("Wayside-backup.zip") }))
-        u.addRow(bk, u.row(u.icon(res = R.drawable.ms_folder), tr("Restore a backup"), tr("From a backup file. Wayside restarts afterwards."),
-            { openBackup.launch(arrayOf("application/zip", "application/octet-stream")) }, u.chevron()))
-        list.addView(bk)
-
-        // ---- Help ----
-        list.addView(u.section(tr("Help")))
-        val help = u.card()
-        u.addRow(help, u.row(u.icon(res = R.drawable.ms_list, bg = PhoneUi.ACCENT), tr("Questions and answers"), tr("Installing, the car screen, sound"),
-            { startActivity(Intent(this, HelpActivity::class.java).putExtra("faq", true)) }, u.chevron()))
-        u.addRow(help, u.row(u.icon(res = R.drawable.ms_web, bg = PhoneUi.BLUE), tr("Report a problem"),
-            tr("Opens a GitHub issue with your Wayside version, phone, Android and browser details filled in. Add what happened and a screenshot."),
-            { openLink(Diagnostics.reportUrl(this)) }, u.chevron()))
-        val red = SetupCheck.items(this, null).count { it.ok == false }
-        u.addRow(help, u.row(u.icon(res = R.drawable.ms_list, bg = if (red > 0) PhoneUi.RED else 0xFF455A64.toInt()), tr("Advanced"),
-            if (red > 0) tr("%1\$s things to fix in the setup check · fix for Android Auto, sound sync, ad blocking, diagnostics", red.toString())
-            else tr("Setup check, fix for Android Auto, sound sync, ad blocking, simple controls, diagnostics"),
-            { startActivity(Intent(this, HelpActivity::class.java).putExtra("advanced", true)) }, u.chevron()))
-        list.addView(help)
-
-        // ---- About ----
-        list.addView(u.section(tr("About")))
-        val about = u.card()
-        u.addRow(about, u.row(u.icon(res = R.drawable.ms_web), tr("Privacy details"), tr("Exactly what is and isn't collected"),
-            { openLink("https://github.com/dallasjanssen/wayside/blob/wayside/docs/PRIVACY.md") }, u.chevron()))
-        u.addRow(about, u.row(u.icon(res = R.drawable.ms_order), tr("All versions"), tr("Release notes and downloads on GitHub"),
-            { openLink(Updates.ALL_PAGE) }, u.chevron()))
-        u.addRow(about, u.row(u.icon(res = R.drawable.ms_list), "Licenses", "Open source, MIT license",
-            { openLink("https://github.com/dallasjanssen/wayside/blob/wayside/NOTICE.md") }, u.chevron()))
-        list.addView(about)
-        list.addView(u.note(tr("Wayside %1\$s · Android %2\$s · %3\$s %4\$s", Updates.current(this), Build.VERSION.RELEASE, Build.MANUFACTURER, Build.MODEL)))
-        list.addView(u.note(tr("In the car, the picture is hidden while the car is moving; sound keeps playing.")))
-    }
-
-    private val saveBackup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) { toast(tr("Saving the backup…")); Backup.exportAll(this, uri) { ok -> toast(if (ok) tr("Backup saved") else tr("Couldn't save the backup")) } }
-    }
-    private val openBackup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) AlertDialog.Builder(this).setTitle(tr("Restore these settings?"))
-            .setMessage(tr("Your current settings are replaced by the ones in the file. Sign-ins stay as they are."))
-            .setPositiveButton(tr("Restore")) { _, _ ->
-                toast(tr("Restoring…"))
-                Backup.importAll(this, uri) { ok ->
-                    if (ok) { toast(tr("Restored. Wayside is restarting…")); window.decorView.postDelayed({ Backup.restart(this) }, 600) }
-                    else toast(tr("That file isn't a Wayside backup"))
-                }
-            }.setNegativeButton(tr("Cancel"), null).show()
-    }
-
-    private fun chooseLanguage() {
-        val codes = L10n.LANGUAGES.keys.toList()
-        val names = codes.map { L10n.LANGUAGES[it].takeUnless { n -> n.isNullOrEmpty() } ?: tr("Phone's language") }.toTypedArray()
-        AlertDialog.Builder(this).setTitle(tr("Language"))
-            .setSingleChoiceItems(names, codes.indexOf(L10n.chosen(this))) { d, i ->
-                d.dismiss()
-                if (codes[i] == L10n.chosen(this)) return@setSingleChoiceItems
-                L10n.set(this, codes[i])
-                toast(tr("Restarting Wayside…"))
-                Backup.restart(this)
-            }.setNegativeButton(tr("Cancel"), null).show()
+        val more = u.card()
+        u.addRow(more, u.row(u.icon(res = R.drawable.ms_edit), tr("Settings"), tr("Car screen, sections, backup and help"), { go(SettingsActivity::class.java) }, u.chevron()))
+        sources.addView(more, u.lp(16))
     }
 
     /**
@@ -532,7 +302,7 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this).setTitle(tr("Android Auto is hiding Wayside"))
             .setMessage(tr("This version was installed in a way Android Auto doesn't accept, so Wayside won't show up in the car. Fix it now: Wayside reinstalls itself the way Android Auto expects, and nothing is lost."))
             .setPositiveButton(if (risk == 2) tr("Fix with Shizuku") else tr("Fix now")) { _, _ -> fixing = true; if (risk == 2) ShizukuInstall.start(this) else AaInstall.start(this) }
-            .setNeutralButton(tr("See the options")) { _, _ -> showTab(false); settingsScroll?.scrollTo(0, 0) }
+            .setNeutralButton(tr("See the options")) { _, _ -> scroll?.scrollTo(0, 0) }
             .setNegativeButton(tr("Later"), null)
             // After Fix the guide waits: Wayside reinstalls itself and opens again, and the guide then starts.
             .setOnDismissListener { if (!fixing && WelcomeActivity.shouldShow(this)) startActivity(Intent(this, WelcomeActivity::class.java)) }
@@ -570,48 +340,5 @@ class MainActivity : AppCompatActivity() {
         try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } catch (e: Exception) { toast(tr("Open %1\$s in your browser", url)) }
     }
 
-    /** Four sliders, applied live on the car while you move them. */
-    private fun pickMargins() {
-        val d = resources.displayMetrics.density
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), 0) }
-        val names = listOf(tr("Left"), tr("Top"), tr("Right"), tr("Bottom"))
-        val now = Prefs.carMargins(this)
-        names.forEachIndexed { i, n ->
-            val label = android.widget.TextView(this).apply { textSize = 15f; text = "$n: ${now[i]}" }
-            box.addView(label)
-            box.addView(android.widget.SeekBar(this).apply {
-                max = 160; progress = now[i]
-                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(sb: android.widget.SeekBar, p: Int, user: Boolean) {
-                        if (!user) return
-                        label.text = "$n: $p"; Prefs.setCarMargin(this@MainActivity, i, p); CarController.refreshMargins()
-                    }
-                    override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
-                    override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
-                })
-            })
-        }
-        android.app.AlertDialog.Builder(this).setTitle(tr("Car screen margins"))
-            .setMessage(tr("Use this only if Android Auto's own buttons cover part of Wayside. You can watch the car screen while you move the sliders."))
-            .setView(box)
-            .setPositiveButton(tr("Done")) { _, _ -> render() }
-            .setNeutralButton(tr("Reset")) { _, _ -> (0..3).forEach { Prefs.setCarMargin(this, it, 0) }; CarController.refreshMargins(); render() }
-            .show()
-    }
-
-    private fun openOnPhone(s: Site) {
-        startActivity(
-            Intent(this, PhoneWebActivity::class.java)
-                .putExtra("url", s.url).putExtra("desktop", s.desktop).putExtra("name", s.name)
-        )
-    }
-
-    private fun changeScale(delta: Float) {
-        Prefs.setCarScale(this, Prefs.carScale(this) + delta)
-        render()
-    }
-
-    private fun text(t: String, size: Float) = TextView(this).apply { text = t; textSize = size; setPadding(0, dp(4), 0, dp(4)) }
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }

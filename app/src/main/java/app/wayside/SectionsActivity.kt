@@ -36,7 +36,7 @@ class SectionsActivity : AppCompatActivity() {
                 .apply { alpha = if (on) 1f else 0.55f })
         }
         col.addView(c)
-        col.addView(u.note(tr("Video on the car is always for when you're parked: that has no switch.")))
+        col.addView(u.note(tr("Only watch video on the car while parked or as a passenger.")))
         col.addView(u.space(24))
     }
 

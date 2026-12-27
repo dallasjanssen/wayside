@@ -15,7 +15,9 @@ object SetupCheck {
     const val AA = "com.google.android.projection.gearhead"
 
     /** ok: true = fine, false = needs fixing, null = nothing to say yet. */
-    class Item(val ok: Boolean?, val title: String, val detail: String, val fixLabel: String? = null, val fix: ((Context) -> Unit)? = null)
+    class Item(val ok: Boolean?, val title: String, val detail: String, val fixLabel: String? = null, val fix: ((Context) -> Unit)? = null,
+        /** When not ok, Wayside doesn't work on the car: shown on the main screen. */
+        val blocksCar: Boolean = false)
 
     // ---- what Wayside remembers about its car sessions ----
     private const val K_SESSIONS = "setup_car_sessions"
@@ -57,7 +59,7 @@ object SetupCheck {
 
         val aa = aaVersion(c)
         out += if (aa == null) Item(false, tr("Android Auto isn't installed"), tr("Install Android Auto from Google Play, then connect the car."),
-            tr("Open"), { openPlay(it, AA) })
+            tr("Open"), { openPlay(it, AA) }, blocksCar = true)
         else Item(true, tr("Android Auto %1\$s", aa), tr("Installed. Keep it up to date from Google Play."), tr("Update"), { openPlay(it, AA) })
 
         val sessions = carSessions(c)
@@ -65,7 +67,7 @@ object SetupCheck {
             sessions > 0 -> Item(true, tr("Wayside has opened on the car"), tr("%1\$s times so far.", sessions.toString()))
             carConnected == true -> Item(false, tr("The car is connected, but Wayside has never opened on it"),
                 tr("Android Auto is probably hiding Wayside: it shows apps like Wayside only when Android says they came from Google Play. Use Fix now on Wayside's home page, or reinstall Wayside with AAAI, UnknownAuto or KingInstaller."),
-                tr("Android Auto"), { openAppSettings(it, AA) })
+                tr("Android Auto"), { openAppSettings(it, AA) }, blocksCar = true)
             else -> Item(null, tr("Not on the car yet"), tr("Connect the car and open Wayside from Android Auto's app list. Open this page while connected to check."))
         }
 

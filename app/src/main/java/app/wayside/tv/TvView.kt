@@ -260,7 +260,7 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
         addView(text(if (noSources) tr("Add your playlists to start") else if (TvRepo.loading) tr("Loading your channels…") else tr("No channels found"), 24f, bold = true))
         addView(text(
             if (noSources) (if (onAddSources != null) tr("Only playlists you have the rights to (M3U link or Xtream login). If one stops working, the next takes over by itself.")
-                else tr("On your phone, open Wayside → Explore → IPTV playlists, and add a playlist you have the rights to (M3U link or Xtream login). If one stops working, the next takes over by itself."))
+                else tr("On your phone, open Wayside → IPTV playlists, and add a playlist you have the rights to (M3U link or Xtream login). If one stops working, the next takes over by itself."))
             else if (TvRepo.loading) tr("Downloading channels, logos and the TV guide. The first time can take a minute.")
             else tr("Check your sources on the phone: %1\$s", TvRepo.lastError),
             15f, color = MUTED).apply { setPadding(0, dp(10), 0, dp(20)) })

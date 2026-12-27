@@ -19,10 +19,12 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * The phone as a launchpad for the car screen: a small remote, what plays now, continue watching and every tile of the
- * car's home; tap one and it opens on the car. The car checks every command again when it runs.
+ * The top of the phone's main screen. With the car connected it is a launchpad: a small remote, continue watching,
+ * every tile of the car's home and what plays now; tap a tile and it opens on the car. Without the car, your sites
+ * open on the phone. The car checks every command again when it runs. [problems] goes under the header and [footer]
+ * (sources and Settings) at the end.
  */
-class LaunchpadView(private val a: Activity) : LinearLayout(a) {
+class LaunchpadView(private val a: Activity, private val problems: View, private val footer: View) : LinearLayout(a) {
     private var p = Look.of(a)
     private var shown = ""          // what the page was built for: connected or not + look
     private var nowTitle: TextView? = null
@@ -32,9 +34,6 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
     private var nowPlayBtn: ImageView? = null
     private var lastArt: String? = null
     private var nowSource: TextView? = null
-    /** Told whenever the car connects or disconnects. */
-    var onState: ((connected: Boolean) -> Unit)? = null
-
     init {
         orientation = VERTICAL
         setPadding(dp(16), dp(12), dp(16), dp(24))
@@ -47,13 +46,16 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
     fun start() { removeCallbacks(tick); post(tick) }
     fun stop() { removeCallbacks(tick) }
 
-    /** Rebuilds when the car connects, parks, drives or the look changes; otherwise only the player updates. */
+    /** Draw everything again on the next tick (back from a screen that may have changed the sites or tiles). */
+    fun rebuild() { shown = "" }
+
+    /** Rebuilds when the car connects or the look changes; otherwise only the player updates. */
     fun refresh() {
         p = Look.of(a)
         val ui = CarController.ui
         val state = (if (ui == null) "off" else "in") + p.dark + WatchStore.version + Tiles.sectionsOff(a).sorted().joinToString()
         (parent as? View)?.setBackgroundColor(p.bg)
-        if (state != shown) { shown = state; build(ui); onState?.invoke(ui != null) }
+        if (state != shown) { shown = state; build(ui) }
         updateNow(ui)
     }
 
@@ -71,25 +73,27 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
             }
             addView(text(label, 13f, fg, bold = true).apply { setPadding(dp(12), dp(6), dp(12), dp(6)); background = round(bg, 99) })
         })
-        when {
-            ui == null -> buildOff()
-            else -> buildParked()
-        }
+        addView(problems, lp(top = 8))
+        if (ui == null) buildOff() else buildConnected()
+        addView(footer, lp())
     }
 
     // ---------- not connected ----------
 
     private fun buildOff() {
-        addView(card().apply {
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            addView(text(tr("Open Wayside on the car screen, then come back here: tap a tile and it opens on the car."), 15f, p.text))
-            addView(text(tr("Your settings are in the Settings tab below."), 13f, p.muted).apply { setPadding(0, dp(8), 0, 0) })
-        }, lp(top = 14))
+        continueWatching()
+        val sites = if (Tiles.on(a, "x:streaming")) Sites.load(a) else emptyList()
+        if (sites.isNotEmpty()) {
+            addView(section(tr("Your sites")))
+            grid(sites, cols = 3) { site -> launchTile("s:" + site.url, site.name) { openOnPhone(site.url, site.desktop, site.name) } }
+        }
+        addView(text(tr("Open Wayside on the car screen, then come back here: tap a tile and it opens on the car."), 13f, p.muted)
+            .apply { setPadding(dp(2), dp(12), dp(2), 0) })
     }
 
     // ---------- connected ----------
 
-    private fun buildParked() {
+    private fun buildConnected() {
         // Remote for the car screen
         addView(LinearLayout(a).apply {
             fun btn(icon: Int, label: String, act: (CarUi) -> Unit) = remoteButton(icon, label) { CarController.ui?.let(act) }
@@ -99,7 +103,17 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
             addView(btn(R.drawable.ic_playpause, tr("Play/Pause")) { it.mediaPlayPause(null) }, LayoutParams(0, dp(64), 1f))
         }, lp(top = 14))
 
-        // Continue watching
+        continueWatching()
+
+        // Every tile of the car's home
+        addView(section(tr("Open on the car")))
+        grid(Tiles.visible(a).map { it.key to it.label }, cols = 3) { (key, label) -> launchTile(key, label) { result(CarController.ui?.openFromPhone(key)) } }
+
+        nowPlaying()
+    }
+
+    /** What you were watching: opens on the car when it's connected, else on the phone. */
+    private fun continueWatching() {
         val watched = if (Tiles.on(a, "x:continue") && Tiles.on(a, "x:streaming")) WatchStore.all(a) else emptyList()
         if (watched.isNotEmpty()) {
             addView(section(tr("Continue watching")))
@@ -118,16 +132,20 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
                     addView(frame, LayoutParams(dp(148), dp(84)))
                     addView(text(e.title, 13f, p.text).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0) }, LayoutParams(dp(148), WRAP))
                     contentDescription = e.title
-                    setOnClickListener { Haptics.tap(a); result(CarController.ui?.openUrlFromPhone(e.resumeUrl, site?.desktop ?: true)) }
+                    setOnClickListener {
+                        Haptics.tap(a)
+                        val car = CarController.ui
+                        if (car != null) result(car.openUrlFromPhone(e.resumeUrl, site?.desktop ?: true))
+                        else openOnPhone(e.resumeUrl, site?.desktop ?: true, e.platform)
+                    }
                 }, LayoutParams(WRAP, WRAP).apply { rightMargin = dp(10) })
             }
             addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(row) })
         }
 
-        // Every tile of the car's home
-        addView(section(tr("Launchpad")))
-        grid(Tiles.visible(a).map { it.key to it.label }, cols = 3) { (key, label) -> launchTile(key, label) }
+    }
 
+    private fun nowPlaying() {
         // What plays now
         addView(section(tr("What's playing")))
         addView(card().apply {
@@ -160,7 +178,6 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
                 addView(roundButton(R.drawable.ms_next, tr("Next"), p.card2, p.text, 52) { mediaSkip(true) })
             }, lp(top = 10))
         }, lp(top = 10))
-
     }
 
     // ---------- the player ----------
@@ -194,9 +211,12 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
 
     // ---------- building blocks ----------
 
-    private fun launchTile(key: String, label: String): View {
+    private fun openOnPhone(url: String, desktop: Boolean, name: String) = a.startActivity(
+        Intent(a, PhoneWebActivity::class.java).putExtra("url", url).putExtra("desktop", desktop).putExtra("name", name))
+
+    private fun launchTile(key: String, label: String, open: () -> Unit): View {
         val t = Look.tile(key, label)
-        val v = bigTile(t.label, t.icon, t.hue, enabled = true) { result(CarController.ui?.openFromPhone(key)) }
+        val v = bigTile(t.label, t.icon, t.hue, open)
         // Sites and phone apps show their own icon over the category's circle, as on the car
         if (key.startsWith("a:")) PhoneApps.info(a, key.removePrefix("a:"))?.icon?.let { d -> (v.tag as? ImageView)?.apply { setImageDrawable(d); imageTintList = null } }
         if (key.startsWith("s:")) Sites.load(a).firstOrNull { it.url == key.removePrefix("s:") }?.let { s ->
@@ -205,25 +225,26 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
         return v
     }
 
-    private fun bigTile(label: String, ic: Int, hue: Look.Hue, enabled: Boolean, onClick: () -> Unit): View = LinearLayout(a).apply {
+    private fun bigTile(label: String, ic: Int, hue: Look.Hue, onClick: () -> Unit): View = LinearLayout(a).apply {
         orientation = VERTICAL
         gravity = Gravity.CENTER
         setPadding(dp(6), dp(12), dp(6), dp(10))
-        background = round(if (enabled) p.card else p.lockedBg, 16, stroke = if (enabled && !p.dark) p.line else 0)
-        val circle = FrameLayout(a).apply { background = round(if (enabled) hue.bg(p) else p.lockedBg, 99) }
+        background = round(p.card, 16, stroke = if (!p.dark) p.line else 0)
+        val circle = FrameLayout(a).apply { background = round(hue.bg(p), 99) }
         val iv = ImageView(a).apply {
-            setImageResource(if (enabled) ic else R.drawable.ms_shield)
-            imageTintList = ColorStateList.valueOf(if (enabled) hue.fg(p) else p.lockedFg)
+            setImageResource(ic)
+            imageTintList = ColorStateList.valueOf(hue.fg(p))
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         circle.addView(iv, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
         addView(circle, LayoutParams(dp(48), dp(48)))
-        addView(text(label, 13f, if (enabled) p.text else p.lockedFg, bold = true).apply {
+        addView(text(label, 13f, p.text, bold = true).apply {
             gravity = Gravity.CENTER; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(8), 0, 0)
         })
         tag = iv
-        contentDescription = if (enabled) label else label + ". " + tr("When parked")
-        if (enabled) { isClickable = true; isFocusable = true; setOnClickListener { Haptics.tap(a); onClick() } }
+        contentDescription = label
+        isClickable = true; isFocusable = true
+        setOnClickListener { Haptics.tap(a); onClick() }
     }
 
     private fun <T> grid(items: List<T>, cols: Int, make: (T) -> View) {

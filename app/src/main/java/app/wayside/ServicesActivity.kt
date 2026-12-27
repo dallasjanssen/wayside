@@ -185,10 +185,10 @@ class ServicesActivity : AppCompatActivity() {
     private fun confirmReset(s: Site) {
         AlertDialog.Builder(this).setTitle(tr("Reset %1\$s sign-in?", s.name))
             .setMessage(tr("This signs you out of %1\$s in Wayside and clears its saved data. Other services are not affected. ", s.name) +
-                tr("Afterwards tap Sign in on the home screen to sign in again."))
+                tr("Afterwards sign in again from the Streaming services screen."))
             .setPositiveButton(tr("Reset")) { _, _ ->
                 resetSignIn(s.host)
-                Toast.makeText(this, tr("%1\$s signed out. Sign in again from the home screen.", s.name), Toast.LENGTH_LONG).show()
+                Toast.makeText(this, tr("%1\$s signed out. Sign in again from the Streaming services screen.", s.name), Toast.LENGTH_LONG).show()
             }
             .setNegativeButton(tr("Cancel"), null).show()
     }

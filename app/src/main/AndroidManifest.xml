@@ -170,6 +170,7 @@
         <activity android:name=".PickedVideosActivity" android:exported="false" />
         <activity android:name=".StreamingActivity" android:exported="false" />
         <activity android:name=".TilesActivity" android:exported="false" />
+        <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".SectionsActivity" android:exported="false" />
         <activity android:name=".HelpActivity" android:exported="false" />
         <!-- Shizuku tells Wayside it's running through this (ShizukuInstall.kt); only Shizuku can call it. -->

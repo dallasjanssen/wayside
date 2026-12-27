@@ -2,7 +2,7 @@ package app.wayside
 
 import android.content.Context
 
-/** What the car's second side button opens: chosen in Settings › Car screen. */
+/** What the car's second side button opens: chosen in Settings › Buttons in the car. */
 object SideButton {
     const val TV = "tv"; const val LAST = "last"; private const val SITE = "site:"
 
