@@ -132,7 +132,6 @@ jobs:
 
       # Rebuilds dallasjanssen/fdroid right away. A failure here never fails the release.
       - name: Update the F-Droid repo
-        if: ${{ !contains(github.ref_name, '-beta') }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.FDROID_TOKEN }}
