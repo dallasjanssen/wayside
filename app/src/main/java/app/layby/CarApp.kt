@@ -46,7 +46,7 @@ open class CarHubService : CarAppService() {
         if (Cluster.bound == 0) applicationContext.let { c -> Net.main.postDelayed({ try { Cluster.apply(c) } catch (_: Exception) {} }, 3000) }
         super.onDestroy()
     }
-    override fun onCreateSession(): Session { CrashLog.install(this); AdBlock.init(this); Vpn.init(this); return CarHubSession() }
+    override fun onCreateSession(): Session { CrashLog.install(this); AdBlock.init(this); return CarHubSession() }
     // Cars that offer the screen behind the steering wheel ask for a second session for it.
     override fun onCreateSession(info: androidx.car.app.SessionInfo): Session =
         if (info.displayType == androidx.car.app.SessionInfo.DISPLAY_TYPE_CLUSTER) ClusterSession() else onCreateSession()
@@ -85,13 +85,6 @@ class BrowserScreen(carContext: CarContext, private val simple: Boolean = false)
         try { carContext.getCarService(AppManager::class.java).setSurfaceCallback(this); CarLog.add(carContext, "car screen opened") } catch (e: Exception) { CarLog.error(carContext, "setSurfaceCallback", e) }
         CarController.leaveApp = { carContext.finishCarApp() }
         CarController.openKeyboard = { try { screenManager.push(TypeScreen(carContext)) } catch (e: Exception) { CarLog.error(carContext, "open keyboard", e) } }
-        // 5.0 fuel prices: "Go" hands the station to the driver's navigation app, the Android Auto way.
-        CarController.navigate = { lat, lon, label ->
-            try {
-                carContext.startCarApp(Intent(androidx.car.app.CarContext.ACTION_NAVIGATE,
-                    android.net.Uri.parse("geo:$lat,$lon?q=" + android.net.Uri.encode("$lat,$lon($label)")))); true
-            } catch (e: Exception) { CarLog.error(carContext, "navigate", e); false }
-        }
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { CarController.back() }
         })
@@ -108,7 +101,6 @@ class BrowserScreen(carContext: CarContext, private val simple: Boolean = false)
                 if (!CarController.isOwner(this@BrowserScreen)) return
                 CarController.leaveApp = null
                 CarController.openKeyboard = null
-                CarController.navigate = null
                 CarController.requestLocation = null
                 if (simple) CarController.onPhoneOpen = null
                 CarController.releaseBy(this@BrowserScreen)
@@ -256,11 +248,6 @@ class BrowserScreen(carContext: CarContext, private val simple: Boolean = false)
                 val electric = androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_ELECTRIC in types
                 val combustion = types.any { it != androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_ELECTRIC && it != androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_UNKNOWN }
                 app.layby.core.CarKind.suggest(electric, combustion)?.let { Prefs.sp(carContext).edit().putString(app.layby.core.CarKind.HINT, it.id).apply() }
-                app.layby.core.FuelKinds.fromCar(
-                    diesel = types.any { it == androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_DIESEL_1 || it == androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_DIESEL_2 || it == androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_BIODIESEL },
-                    lpg = androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_LPG in types, cng = androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_CNG in types, lng = androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_LNG in types,
-                    petrol = types.any { it == androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_UNLEADED || it == androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_LEADED || it == androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_E85 },
-                )?.let { Prefs.sp(carContext).edit().putString("fuel_kind_hint", it).apply() }
             }
         } catch (_: Exception) {}
     }
@@ -336,22 +323,20 @@ private fun Screen.simplePlay(kind: String, action: (CarUi) -> Unit) {
     try { screenManager.popToRoot() } catch (_: Exception) {}
 }
 
-/** The menu: your streaming services, Live TV, Phone videos and Spotify. Games and Spaceship mode need a touchscreen. */
+/** The menu: your streaming services, Live TV, and Phone videos. Spaceship mode needs a touchscreen. */
 class SimpleHomeScreen(carContext: CarContext) : Screen(carContext) {
     override fun onGetTemplate(): Template {
         val c = carContext
         val sites = Sites.load(c)
         val list = ItemList.Builder().setNoItemsMessage(tr("Add your services in Layby on your phone."))
         fun row(title: String, icon: Int, browsable: Boolean = false, onClick: () -> Unit) = Row.Builder()
-            .setTitle(title.ifBlank { "Layby" }).setImage(rowIcon(c, icon)).setBrowsable(browsable).setOnClickListener { onClick() }.build()
+            .setTitle(title.ifBlank { "Wayside" }).setImage(rowIcon(c, icon)).setBrowsable(browsable).setOnClickListener { onClick() }.build()
         val rows = ArrayList<Row>()
         for (t in Tiles.visible(c)) {
             if (t.key == "b:tv") {
                 rows += row(tr("Live TV"), R.drawable.ic_tv, true) { screenManager.push(SimpleTvScreen(c)) }
             } else if (t.key == "b:videos") {
                 rows += row(tr("Phone videos"), R.drawable.ms_video, true) { screenManager.push(SimpleVideosScreen(c)) }
-            } else if (t.key == "b:spotify") {
-                if (Spotify.isInstalled(c)) rows += row(tr(t.label), R.drawable.ms_music) { simplePlay("other") { it.showLyrics() } }
             } else if (t.key.startsWith("s:")) {
                 val s = sites.firstOrNull { it.url == t.key.removePrefix("s:") } ?: continue
                 rows += row(s.name, R.drawable.ms_web) {

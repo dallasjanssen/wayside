@@ -46,7 +46,6 @@ object Pause {
     private fun set(c: Context, at: Long) {
         Prefs.sp(c).edit().putLong(ENDS, at).apply()
         alarm(c, at)
-        Stats.track(c, "feature_open", mapOf("feature" to "break_timer"))
     }
 
     private fun alarm(c: Context, at: Long) {
@@ -110,15 +109,6 @@ object Pause {
     /** The car disconnected: its readings must not show for the next car. */
     fun carGone() { session.clear(); plugged = null; lastPercent = null; notifiedThisStop = false }
 
-    /** Podcasts and songs that fit the time left, for the break screen. Runs on Net.io. */
-    fun fits(c: Context, remainingMin: Int): List<Pair<BreakTimer.Fit, Listen.Item>> = try {
-        val dao = app.layby.core.db.LaybyDb.get(c).podcasts()
-        val feeds = HashMap<String, app.layby.core.db.Feed?>()
-        val pods = dao.latest(40).map { e -> Podcasts.asItem(e, feeds.getOrPut(e.feedId) { dao.feed(e.feedId) }) to ((e.durationMs ?: 0L) - e.positionMs) }
-        val all = pods.filter { it.second > 0 }.map { (it, left) -> BreakTimer.Fit(it.id, it.title, (left / 60_000).toInt()) to it }
-        val picked = BreakTimer.fits(all.map { it.first }, remainingMin).map { it.id }
-        picked.mapNotNull { id -> all.firstOrNull { it.first.id == id } }
-    } catch (_: Exception) { emptyList() }
 }
 
 /** Fires when the break is over, also with Layby closed. */

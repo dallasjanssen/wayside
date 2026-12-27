@@ -3,7 +3,7 @@ package app.layby
 import android.content.Context
 
 /**
- * The order of the tiles on the car's home screen (Live TV, Radio, Spotify, Books, PS Remote Play, Screensaver,
+ * The order of the tiles on the car's home screen (Live TV, My music, Books, Phone screen,
  * your streaming services and your phone apps), and which built-in ones are hidden.
  * New tiles go at the end until you move them.
  */
@@ -15,8 +15,8 @@ object Tiles {
     class Tile(val key: String, val label: String, val builtIn: Boolean)
 
     private val BUILT_IN = listOf(
-        "b:tv" to "Live TV", "b:radio" to "Radio", "b:podcasts" to "Podcasts", "b:music" to "My music", "b:spotify" to "Spotify · Lyrics", "b:books" to "Books",
-        "b:remoteplay" to "Phone screen", "b:saver" to "Screensaver", "b:pause" to "Break", "b:videos" to "Phone videos", "b:spaceship" to "Spaceship mode", "b:games" to "Games", "b:retro" to "Retro console", "b:media" to "My media",
+        "b:tv" to "Live TV", "b:music" to "My music", "b:books" to "Books",
+        "b:remoteplay" to "Phone screen", "b:saver" to "Screensaver", "b:pause" to "Break", "b:videos" to "Phone videos", "b:spaceship" to "Spaceship mode", "b:media" to "My media",
     )
 
     /** Every tile that could be on the car, in your order. */
@@ -47,17 +47,12 @@ object Tiles {
 
     val SECTIONS = listOf(
         Section("b:tv", "Live TV", "IPTV: your playlists, the guide and recordings"),
-        Section("b:radio", "Radio", "Internet radio stations from around the world"),
-        Section("b:podcasts", "Podcasts", "The podcasts you follow, with your place kept"),
         Section("b:music", "My music", "Songs from folders you pick on this phone"),
-        Section("x:streaming", "Streaming services", "Your services' websites and Find a film or series"),
+        Section("x:streaming", "Streaming services", "Your services' websites"),
         Section("x:continue", "Continue watching", "The row of what you were watching"),
         Section("b:media", "My media", "Plex, Jellyfin, Emby and Kodi"),
-        Section("b:spotify", "Music · lyrics", "The song playing, with its words and video"),
         Section("b:videos", "Phone videos", "The videos saved on this phone"),
         Section("b:books", "Books", "Free audiobooks, with the book's text"),
-        Section("b:games", "Games", "Kart, card games and the other games"),
-        Section("b:retro", "Retro console", "Your own NES, Game Boy and GBA games"),
         Section("b:spaceship", "Cockpit", "Spaceship mode and the drive view"),
         Section("b:saver", "Screensaver", "Aerial videos while you wait"),
         Section("b:pause", "Break", "A break timer, ambience and your photos; charging in EV mode"),
@@ -75,7 +70,10 @@ object Tiles {
     /** With these sections turned off, is this key's section on? */
     internal fun on(off: Set<String>, key: String) = sectionOf(key) !in off
 
-    fun sectionsOff(c: Context): Set<String> = Prefs.sp(c).getStringSet(SECTIONS_OFF, emptySet())!!.toSet()
+    /** Turned off until you switch them on in Settings › Sections. */
+    val OFF_AT_FIRST = setOf("b:spaceship", "b:saver", "b:pause", "x:sport")
+
+    fun sectionsOff(c: Context): Set<String> = Prefs.sp(c).getStringSet(SECTIONS_OFF, OFF_AT_FIRST)!!.toSet()
 
     /** Is the section of this tile ("b:tv", "s:…", "a:…") or this section ("x:sport") turned on? */
     fun on(c: Context, key: String) = on(sectionsOff(c), key)

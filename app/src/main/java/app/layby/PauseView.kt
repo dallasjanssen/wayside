@@ -35,7 +35,6 @@ class PauseView(ctx: Context) : FrameLayout(ctx) {
     private var photosOn = false
     private var photoList: List<android.net.Uri> = emptyList()
     private var photoAt = 0
-    private var fitsFor = -1
     private var over = false
 
     private val tick = object : Runnable { override fun run() { update(); postDelayed(this, 1000) } }
@@ -60,7 +59,7 @@ class PauseView(ctx: Context) : FrameLayout(ctx) {
         addView(row, LayoutParams(MATCH, MATCH))
     }
 
-    fun start() { over = false; fitsFor = -1; render(); removeCallbacks(tick); post(tick) }
+    fun start() { over = false; render(); removeCallbacks(tick); post(tick) }
     /** The screen closes (back, home, driving off): the ambience stops with it and the photo frame resets. */
     fun stop() {
         removeCallbacks(tick); removeCallbacks(nextPhoto)
@@ -90,7 +89,7 @@ class PauseView(ctx: Context) : FrameLayout(ctx) {
             timerRow.addView(chip(tr("End break"), false) { Pause.stop(c); over = false; render() })
         } else BreakTimer.CHOICES.forEachIndexed { i, m ->
             if (i > 0) timerRow.addView(space())
-            timerRow.addView(chip("$m min", false) { Pause.start(c, m); over = false; fitsFor = -1; render() })
+            timerRow.addView(chip("$m min", false) { Pause.start(c, m); over = false; render() })
         }
     }
 
@@ -116,14 +115,6 @@ class PauseView(ctx: Context) : FrameLayout(ctx) {
     private fun renderRight() {
         rightCol.removeAllViews()
         val c = context
-        if (Pause.kind(c).fuelPrices) {
-            rightCol.addView(head(tr("Cheapest fuel nearby")))
-            // Nothing is sent until asked: one tap per visit.
-            rightCol.addView(LinearLayout(c).apply {
-                orientation = LinearLayout.VERTICAL; tag = "fuel"
-                addView(chip(tr("Show prices"), false) { loadFuel() })
-            })
-        }
         rightCol.addView(head(tr("Ambience")))
         val amb = LinearLayout(c)
         Ambience.SOUNDS.forEachIndexed { i, id ->
@@ -134,9 +125,6 @@ class PauseView(ctx: Context) : FrameLayout(ctx) {
         rightCol.addView(head(tr("Photos")))
         if (Photos.folder(c) == null) rightCol.addView(label(tr("Pick a photos folder on the phone: Layby › Explore › Break."), 14f, color = 0xFFCFD6E6.toInt()))
         else rightCol.addView(chip(if (photosOn) tr("Hide photos") else tr("Show photos"), photosOn) { togglePhotos() })
-        rightCol.addView(head(tr("Fits your break")).apply { tag = "fitshead" })
-        rightCol.addView(LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; tag = "fits" })
-        fitsFor = -1
     }
 
     private fun update() {
@@ -153,7 +141,6 @@ class PauseView(ctx: Context) : FrameLayout(ctx) {
         if (Pause.running(c) != (timerRow.childCount == 3)) renderTimer()
         if (Pause.kind(c).charging) updateCard()
         val mins = if (Pause.running(c)) ((ms + 59_999) / 60_000).toInt() else 45
-        if (fitsFor < 0 || (mins < fitsFor - 4)) loadFits(mins)
     }
 
     private fun updateCard() {
@@ -186,70 +173,6 @@ class PauseView(ctx: Context) : FrameLayout(ctx) {
     }
 
     private fun money(v: Float): String = try { java.text.NumberFormat.getCurrencyInstance().format(v) } catch (_: Exception) { "%.2f".format(v) }
-
-    private fun loadFits(mins: Int) {
-        fitsFor = mins
-        val c = context.applicationContext
-        Net.io.execute {
-            val f = Pause.fits(c, mins)
-            post {
-                val box = rightCol.findViewWithTag<LinearLayout>("fits") ?: return@post
-                box.removeAllViews()
-                rightCol.findViewWithTag<View>("fitshead")?.visibility = if (f.isEmpty()) GONE else VISIBLE
-                f.forEach { (fit, item) ->
-                    box.addView(LinearLayout(context).apply {
-                        gravity = Gravity.CENTER_VERTICAL
-                        background = rounded(0x33FFFFFF, 14); setPadding(dp(12), dp(10), dp(12), dp(10))
-                        addView(label(fit.title, 15f, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP, 1f))
-                        addView(label(tr("%1\$s min", fit.minutesLeft.toString()), 14f, color = 0xFFCFD6E6.toInt()).apply { setPadding(dp(10), 0, 0, 0) })
-                        setOnClickListener { Listen.play(context, listOf(item)); CarController.ui?.listenStarted() }
-                    }, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
-                }
-            }
-        }
-    }
-
-    /** Fuel prices (Italy, MIMIT open data) from the phone's position rounded to about 1 km. */
-    private fun loadFuel() {
-        val c = context.applicationContext
-        val box = rightCol.findViewWithTag<LinearLayout>("fuel") ?: return
-        box.removeAllViews()
-        val loc = Fuel.here(c)
-        if (loc == null) { box.addView(label(tr("Allow location on the phone to see prices near you."), 14f, color = 0xFFCFD6E6.toInt())); return }
-        if (!app.layby.core.FuelKinds.inItaly(loc.latitude, loc.longitude)) { box.addView(label(tr("Prices are for Italy only."), 14f, color = 0xFFCFD6E6.toInt())); return }
-        box.addView(label(tr("Loading…"), 14f, color = 0xFFCFD6E6.toInt()))
-        val kind = Fuel.kind(c); val self = Fuel.self(c)
-        Net.io.execute {
-            val r = try { Fuel.nearby(loc.latitude, loc.longitude, kind, self) } catch (_: Exception) { null }
-            post {
-                val b = rightCol.findViewWithTag<LinearLayout>("fuel") ?: return@post
-                b.removeAllViews()
-                when {
-                    r == null -> b.addView(label(tr("Fuel prices aren't reachable right now."), 14f, color = 0xFFCFD6E6.toInt()))
-                    r.stations.isEmpty() -> b.addView(label(tr("No prices within 10 km for this fuel.") + " " + tr("Prices are for Italy only."), 14f, color = 0xFFCFD6E6.toInt()))
-                    else -> {
-                        r.stations.take(4).forEach { st ->
-                            b.addView(LinearLayout(context).apply {
-                                gravity = Gravity.CENTER_VERTICAL
-                                background = rounded(0x33FFFFFF, 14); setPadding(dp(12), dp(8), dp(8), dp(8))
-                                addView(LinearLayout(context).apply {
-                                    orientation = LinearLayout.VERTICAL
-                                    addView(label(Fuel.title(st), 15f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-                                    addView(label(listOfNotNull(st.comune.takeIf { it.isNotBlank() }, "%.1f km".format(st.km), Fuel.day(st)?.let { tr("price of %1\$s", it) }).joinToString(" · "), 13f, color = 0xFFCFD6E6.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-                                }, LinearLayout.LayoutParams(0, WRAP, 1f))
-                                addView(label(Fuel.price(st.price) + " " + Fuel.unit(kind), 16f, bold = true, color = 0xFF7DDE92.toInt()).apply { setPadding(dp(8), 0, dp(8), 0) })
-                                if (CarController.navigate != null) addView(chip(tr("Go"), false, small = true) {
-                                    if (CarController.navigate?.invoke(st.lat, st.lon, Fuel.title(st)) != true)
-                                        android.widget.Toast.makeText(context, tr("No navigation app answered."), android.widget.Toast.LENGTH_SHORT).show()
-                                })
-                            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
-                        }
-                        b.addView(label(tr("%1\$s · %2\$s · MIMIT open data, prices as reported", Fuel.names()[kind] ?: kind, if (self) tr("Self-service") else tr("Served")), 12f, color = 0xFF9AA4B8.toInt()))
-                    }
-                }
-            }
-        }
-    }
 
     private fun togglePhotos() {
         photosOn = !photosOn

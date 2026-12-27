@@ -32,7 +32,7 @@ object ConfigReport {
         val uri = AaInstall.fileUri(a, f) ?: run { Toast.makeText(a, tr("Couldn't prepare the file. Try again."), Toast.LENGTH_LONG).show(); return }
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, "Layby configuration " + Updates.current(a))
+            .putExtra(Intent.EXTRA_SUBJECT, "Wayside configuration " + Updates.current(a))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try { a.startActivity(Intent.createChooser(send, tr("Send full configuration"))) } catch (_: Exception) {}
     }
@@ -42,7 +42,7 @@ object ConfigReport {
         val dir = File(c.cacheDir, "share").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val f = File(dir, "layby-config-$stamp.txt")
         f.writeText(buildString {
-            appendLine("Layby configuration · $stamp")
+            appendLine("Wayside configuration · $stamp")
             appendLine()
             appendLine("## Summary")
             append(Diagnostics.text(c))

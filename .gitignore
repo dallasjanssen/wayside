@@ -16,5 +16,4 @@ signing-key-KEEP-PRIVATE/
 *.aab
 *.zip
 *.tgz
-# Built by CI from wg/
-app/libs/*.aar
+

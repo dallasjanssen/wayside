@@ -74,10 +74,7 @@ class DriveMusicView(ctx: Context, private val ui: CarUi) : FrameLayout(ctx) {
     // the Lyrics button crashed the whole car screen in 3.2.2-beta6…3.2.3-beta2).
     private val glass = 0x30FFFFFF
     private val glassDark = 0x66000000
-    private val lyricsBtn = TextView(ctx)
 
-    private var lyricsAllowed = Tiles.on(ctx, "b:spotify")
-    private var parkedNow = false
     init {
         build()
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -116,10 +113,6 @@ class DriveMusicView(ctx: Context, private val ui: CarUi) : FrameLayout(ctx) {
         setOnClickListener { onClick() }
     }
 
-    /** Lyrics are for when you're parked: the button hides while driving. */
-    fun setParked(parked: Boolean) { parkedNow = parked; lyricsBtn.visibility = if (parked && lyricsAllowed) VISIBLE else GONE }
-    /** "Music · lyrics" turned on or off in Sections. */
-    fun setLyricsAllowed(on: Boolean) { lyricsAllowed = on; setParked(parkedNow) }
 
     private fun build() {
         player.setPadding(dp(24), dp(12), dp(24), dp(12))
@@ -165,12 +158,6 @@ class DriveMusicView(ctx: Context, private val ui: CarUi) : FrameLayout(ctx) {
                 background = rounded(glass, 999); setPadding(dp(16), dp(9), dp(16), dp(9))
                 setOnClickListener { openLibrary() }
             })
-            // Parked: straight to the lyrics screen (and its own button comes back here).
-            addView(lyricsBtn.apply {
-                text = tr("Lyrics"); textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-                background = rounded(glass, 999); setPadding(dp(16), dp(9), dp(16), dp(9))
-                setOnClickListener { ui.lyricsFromPlayer() }
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(8) })
             addView(openBtn.apply {
                 textSize = 13f; setTextColor(0xFFB8B8C8.toInt()); setPadding(dp(14), dp(8), dp(14), dp(8))
                 setOnClickListener { controller?.packageName?.let { CarController.openMusicApp(it) } }
@@ -240,7 +227,7 @@ class DriveMusicView(ctx: Context, private val ui: CarUi) : FrameLayout(ctx) {
         }
         player.visibility = VISIBLE; message.visibility = GONE
         if (o != null) {
-            source.text = "Layby"
+            source.text = "Wayside"
             title.text = o.title; artist.text = o.subtitle
             setProgress(o.positionMs, o.durationMs); seek.isEnabled = false
             playBtn.setImageResource(if (o.playing) R.drawable.ms_pause else R.drawable.ms_play)

@@ -54,14 +54,10 @@ class ClockDriveView(
     private val navCard = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; visibility = GONE }
     private var navigating = false
     private val row = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(24), 0, dp(24), 0) }
-    /** The right-hand column (next turn or stops ahead), with the music line under them when it's there. */
+    /** The right-hand column (next turn), with the music line under them when it's there. */
     private val rightCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; visibility = GONE }
     private var musicRight: Boolean? = null
 
-    // Stops ahead (next fuel station, next motorway service area), when no navigation card shows.
-    private val stopsCard = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; visibility = GONE }
-    private val stopRows = List(2) { TextView(ctx).apply { setTextColor(Color.WHITE); textSize = 18f; maxLines = 2; ellipsize = TextUtils.TruncateAt.END } }
-    private val stopsLabel = TextView(ctx).apply { setTextColor(0xFF8FB8FF.toInt()); textSize = 13f; setTypeface(typeface, Typeface.BOLD) }
     private val battery = TextView(ctx).apply { setTextColor(0xFF9BE3B0.toInt()); textSize = 16f; gravity = Gravity.CENTER }
     private val musicText = TextView(ctx).apply { setTextColor(0xFFE6E9F2.toInt()); textSize = 15f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val musicBtn = ImageView(ctx).apply { setPadding(dp(8), dp(8), dp(8), dp(8)) }
@@ -69,7 +65,6 @@ class ClockDriveView(
     private var bgKind = "animated"
     private var photoShown: String? = null
     private var weatherOn = false
-    private var stopsOn = false
     private val tick = object : Runnable { override fun run() { refresh(); if (active) postDelayed(this, 2000) } }
 
     init {
@@ -98,13 +93,6 @@ class ClockDriveView(
             addView(tripBox, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         rightCol.addView(navCard, LinearLayout.LayoutParams(MATCH, WRAP))
-        stopsCard.apply {
-            setPadding(dp(20), dp(16), dp(20), dp(16))
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(0x40000000); cornerRadius = dp(22).toFloat() }
-            addView(stopsLabel)
-            stopRows.forEach { addView(it, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }) }
-        }
-        rightCol.addView(stopsCard, LinearLayout.LayoutParams(MATCH, WRAP))
         row.addView(rightCol, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(16) })
         addView(row, LayoutParams(MATCH, MATCH).apply { bottomMargin = dp(48) })
         musicBar.addView(musicText, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -157,7 +145,6 @@ class ClockDriveView(
         if (on) { applyChoices(); post(tick); ambient.invalidate() }
         else {
             if (weatherOn) { CockpitData.stop(true); weatherOn = false }
-            if (stopsOn) { CockpitData.stop(false); stopsOn = false }
         }
     }
 
@@ -178,8 +165,6 @@ class ClockDriveView(
         date.visibility = if (widget("date")) VISIBLE else GONE
         val wantWeather = widget("weather")
         if (wantWeather != weatherOn) { if (wantWeather) CockpitData.start(context, true) else CockpitData.stop(true); weatherOn = wantWeather }
-        val wantStops = widget("stops") // the GPS course, for what is ahead
-        if (wantStops != stopsOn) { if (wantStops) CockpitData.start(context, false) else CockpitData.stop(false); stopsOn = wantStops }
         val photoUri = sp.getString(DriveModes.PHOTO, null)
         bgKind = DriveModes.bg(sp.getString(DriveModes.BG, null), photoUri != null)
         val color = sp.getInt(DriveModes.COLOR, DriveModes.COLORS[0])
@@ -220,24 +205,10 @@ class ClockDriveView(
         // The navigation app on the phone (Google Maps, Waze; needs notification access): next turn and trip.
         val step = if (widget("nav")) NavInfo.current else null
         val nowNav = step != null && (step.title.isNotBlank() || step.text.isNotBlank())
-        val stopsList = if (!nowNav && widget("stops")) { AheadFeed.tick(c); AheadFeed.shown() } else emptyList()
-        val twoCols = nowNav || stopsList.isNotEmpty()
+        val twoCols = nowNav
         if (twoCols != navigating) { navigating = twoCols; requestLayout() }
         rightCol.visibility = if (twoCols) VISIBLE else GONE
         placeMusic(twoCols)
-        if (stopsList.isNotEmpty()) {
-            stopsLabel.text = tr("Ahead")
-            stopRows.forEachIndexed { i, tv ->
-                val s = stopsList.getOrNull(i)
-                tv.visibility = if (s == null) GONE else VISIBLE
-                if (s != null) {
-                    val km = if (Prefs.miles(c)) "%.1f mi".format(Locale.getDefault(), s.km * 0.621371) else "%.1f km".format(Locale.getDefault(), s.km)
-                    val price = s.stop.price?.let { " · " + "%.3f".format(Locale.getDefault(), it) + " " + Fuel.unit(Fuel.kind(c)) }.orEmpty()
-                    tv.text = (if (s.stop.motorway) "🅿  " + tr("Service area") + ": " else "⛽  ") + s.stop.title + " · " + km + price
-                }
-            }
-            stopsCard.visibility = VISIBLE
-        } else stopsCard.visibility = GONE
         if (step != null && nowNav) {
             val t = step.trip
             navDist.text = t.nextDistance ?: step.title

@@ -55,7 +55,7 @@ class LaybyWidget : AppWidgetProvider() {
         private const val NEXT = "app.layby.widget.NEXT"
         /** The four shortcuts of the large widget: section key, label, icon. */
         private val SHORTCUTS = listOf(
-            Triple("b:games", "Games", R.drawable.ms_games),
+            Triple("b:media", "My media", R.drawable.ms_folder),
             Triple("b:tv", "Live TV", R.drawable.ic_tv),
             Triple("b:spaceship", "Cockpit", R.drawable.ms_rocket),
             Triple("launchpad", "Launchpad", R.drawable.ms_tiles))
@@ -182,7 +182,7 @@ class LaybyWidget : AppWidgetProvider() {
         companion object {
             fun now(c: Context): Song {
                 if (!NowPlaying.hasAccess(c)) return Song(tr("Tap to show what's playing"), tr("Needs notification access"), false, null, true)
-                val mc = NowPlaying.soundController(c) ?: return Song(tr("Nothing playing"), "Layby", false, null, false)
+                val mc = NowPlaying.soundController(c) ?: return Song(tr("Nothing playing"), "Wayside", false, null, false)
                 val md = mc.metadata
                 val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() } ?: tr("Nothing playing")
                 val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
@@ -204,7 +204,7 @@ class LaybyWidget : AppWidgetProvider() {
 
 /**
  * A shortcut tapped on the widget. With the phone connected to the car, the section opens on the car screen (only
- * what may open while driving does: the rest says "When parked"), and Games also opens the phone's controller.
+ * what may open while driving does: the rest says "When parked").
  * Without the car, the phone's own screen for it opens (Live TV, the cockpit, the launchpad).
  */
 class WidgetActionActivity : Activity() {
@@ -218,13 +218,12 @@ class WidgetActionActivity : Activity() {
                 "launchpad" -> startActivity(Intent(this, MainActivity::class.java).putExtra("launchpad", true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 else -> if (ui != null) {
                     val why = ui.openFromPhone(key)
-                    if (why == null && key == "b:games") startActivity(Intent(this, ControllerActivity::class.java))
-                    else Toast.makeText(this, why ?: tr("Opened on the car screen"), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, why ?: tr("Opened on the car screen"), Toast.LENGTH_SHORT).show()
                 } else when (key) {
                     "b:tv" -> startActivity(Intent(this, app.layby.tv.PhoneLiveTvActivity::class.java))
                     "b:spaceship" -> startActivity(Intent(this, SpaceshipActivity::class.java))
                     else -> {
-                        Toast.makeText(this, tr("Games open on the car screen: connect the phone to the car"), Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, tr("Opens on the car screen: connect the phone to the car"), Toast.LENGTH_LONG).show()
                         startActivity(Intent(this, MainActivity::class.java).putExtra("launchpad", true))
                     }
                 }

@@ -109,18 +109,6 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
             addView(btn(R.drawable.ic_playpause, tr("Play/Pause")) { it.mediaPlayPause(null) }, LayoutParams(0, dp(64), 1f))
         }, lp(top = 14))
 
-        // Search: typed here, opens on the car
-        if (Tiles.on(a, "x:streaming")) addView(LinearLayout(a).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), 0, dp(14), 0)
-            background = round(p.card, 14, stroke = p.line)
-            addView(icon(R.drawable.ms_zoom, p.muted), LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(10) })
-            addView(text(tr("Find a film or series"), 15f, p.muted))
-            isClickable = true; isFocusable = true
-            contentDescription = tr("Find a film or series")
-            setOnClickListener { Haptics.tap(a); a.startActivity(Intent(a, FindActivity::class.java)) }
-        }, lp(top = 12, h = 50))
-
         // Continue watching
         val watched = if (Tiles.on(a, "x:continue") && Tiles.on(a, "x:streaming")) WatchStore.all(a) else emptyList()
         if (watched.isNotEmpty()) {
@@ -158,7 +146,7 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = round(p.noteBg, 14)
-            addView(text(tr("For the passenger: the driver doesn't use the phone. Video and games wait until you park."), 13f, p.noteFg))
+            addView(text(tr("For the passenger: the driver doesn't use the phone. Video waits until you park."), 13f, p.noteFg))
         }, lp(top = 10))
 
         // The music player
@@ -230,7 +218,7 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
                 renderExtras(ext, st)
                 return@soundSource
             }
-            nowSource?.text = if (own != null) "Layby" else ""
+            nowSource?.text = if (own != null) "Wayside" else ""
             renderExtras(null, null)
             val n = own
             if (n == null) { t.text = tr("Nothing playing"); nowSub?.text = tr("Pick a music app below"); nowBar?.progress = 0; setPlaying(false); return@soundSource }

@@ -1,24 +1,18 @@
 # Releasing
 
-## One-time: create the signing key
-Releases must always be signed with the **same** key, or users can't update. Create it once and keep it
-safe (password manager + an offline copy). **Never commit it.**
+Releases must always be signed with the same key, or updates won't install. Never commit the key.
 
-```bash
-keytool -genkeypair -v -keystore layby.jks -alias layby -keyalg RSA -keysize 4096 -validity 36500
-base64 -i layby.jks | pbcopy      # macOS: copies the key as text
-```
-
-In the GitHub repository → *Settings → Secrets and variables → Actions*, add:
+Add these under *Settings > Secrets and variables > Actions*:
 
 | Secret | Value |
 |---|---|
-| `LAYBY_KEYSTORE_B64` | the base64 text copied above |
-| `LAYBY_KEYSTORE_PASSWORD` | the keystore password |
-| `LAYBY_KEY_ALIAS` | `layby` |
-| `LAYBY_KEY_PASSWORD` | the key password |
+| `WAYSIDE_KEYSTORE_B64` | the keystore file as base64 |
+| `WAYSIDE_KEYSTORE_PASSWORD` | the keystore password |
+| `WAYSIDE_KEY_ALIAS` | the key alias |
+| `WAYSIDE_KEY_PASSWORD` | the key password |
 
-## Each release
-1. Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts`.
-2. Commit, then tag and push: `git tag v1.0.1 && git push origin v1.0.1`.
-3. GitHub Actions builds the signed APK and publishes it on the Releases page.
+For each release:
+
+1. Raise `versionCode` by 1 and set `versionName` in `app/build.gradle.kts`.
+2. Tag the commit `wayside-` plus the version, for example `wayside-1.0.0`, and push the tag.
+3. GitHub Actions builds, tests and publishes the APK. Versions with `-beta` are published as pre-releases.

@@ -5,16 +5,18 @@ import android.content.Context
 import org.json.JSONObject
 
 /**
- * "A new version is out": checks Layby's latest release on GitHub at most every 6 hours and remembers it.
+ * "A new version is out": checks Wayside's latest release on GitHub at most every 6 hours and remembers it.
  * The phone app shows a banner with a download button; the car's home screen shows a short note.
  * Nothing is installed automatically: install it the same way as before (AA Enabler, UnknownAuto or KingInstaller).
  */
 object Updates {
-    private const val API = "https://api.github.com/repos/macchinina/layby/releases/latest"
+    private const val API = "https://api.github.com/repos/dallasjanssen/wayside/releases/latest"
     /** Every release, test versions ("pre-releases") included, newest first. */
-    private const val API_ALL = "https://api.github.com/repos/macchinina/layby/releases?per_page=30"
-    const val PAGE = "https://github.com/macchinina/layby/releases/latest"
-    const val ALL_PAGE = "https://github.com/macchinina/layby/releases"
+    private const val API_ALL = "https://api.github.com/repos/dallasjanssen/wayside/releases?per_page=30"
+    const val PAGE = "https://github.com/dallasjanssen/wayside/releases/latest"
+    const val ALL_PAGE = "https://github.com/dallasjanssen/wayside/releases"
+    /** Releases are tagged wayside-1.2.3, so they never clash with the v1.2.3 tags that came with the fork. */
+    private const val TAG = "wayside-"
     private const val EVERY_MS = 6 * 60 * 60 * 1000L
 
     class Release(val version: String, val apkUrl: String, val notes: String)
@@ -111,10 +113,10 @@ object Updates {
             val o = if (beta(app)) org.json.JSONArray(Net.getText(API_ALL)).let { a ->
                 (0 until a.length()).map { a.getJSONObject(it) }
                     .filter { r -> !r.optBoolean("draft") && r.optString("tag_name").isNotBlank() && hasApk(r) }
-                    .reduceOrNull { best, r -> if (newer(r.optString("tag_name").removePrefix("v"), best.optString("tag_name").removePrefix("v"))) r else best }
+                    .reduceOrNull { best, r -> if (newer(r.optString("tag_name").removePrefix(TAG), best.optString("tag_name").removePrefix(TAG))) r else best }
                     ?: return null
             } else JSONObject(Net.getText(API))
-            val v = o.optString("tag_name").removePrefix("v").ifBlank { return null }
+            val v = o.optString("tag_name").removePrefix(TAG).ifBlank { return null }
             val assets = o.optJSONArray("assets")
             var apk = PAGE
             if (assets != null) for (i in 0 until assets.length()) {

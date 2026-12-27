@@ -43,12 +43,12 @@ data class Recording(
 )
 
 /**
- * Records live channels to the phone (Movies/Layby Recordings), now or at a future time.
+ * Records live channels to the phone (Movies/Wayside Recordings), now or at a future time.
  * Starts 2 minutes early and runs 5 minutes late, because programmes rarely keep to the minute.
  */
 object TvRecorder {
     private const val KEY = "tv_recordings_v1"
-    const val FOLDER = "Layby Recordings"
+    const val FOLDER = "Wayside Recordings"
     const val EARLY_MS = 2 * 60_000L
     const val LATE_MS = 5 * 60_000L
 
@@ -347,8 +347,7 @@ class TvRecordService : Service() {
         lastStart = startId
         if (id == null || !active.add(id)) { if (active.isEmpty()) stopSelfResult(startId); return START_NOT_STICKY }
         Thread {
-            // Started by an alarm, Layby may have no screen open: recordings go through VPN for Layby when it's on.
-            try { app.layby.Vpn.initAndWait(applicationContext); TvRecorder.record(applicationContext, id) } finally {
+            try { TvRecorder.record(applicationContext, id) } finally {
                 active.remove(id)
                 val r = TvRecorder.get(applicationContext, id)
                 if (r?.status == TvRecorder.DONE) TvHealthWorker.notify(applicationContext, "rec-$id", tr("Recording saved: %1\$s", r.title.ifBlank { r.channelName }),

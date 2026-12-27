@@ -73,7 +73,7 @@ object SetupCheck {
         val notif = NowPlaying.hasAccess(c)
         out += Item(notif, tr("Notification access"),
             if (notif) tr("On · the players and the steering wheel follow your music app")
-            else tr("Off · needed for the music players, lyrics and the steering-wheel buttons with Spotify and other apps"),
+            else tr("Off · needed for the music players and the steering-wheel buttons with Spotify and other apps"),
             if (notif) null else tr("Allow"), if (notif) null else { x -> NowPlaying.openAccessSettings(x) })
 
         val loc = CockpitData.hasLocation(c)
@@ -91,10 +91,6 @@ object SetupCheck {
                 if (alarms) null else { x -> try { x.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${x.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} })
         }
 
-        val web = Vpn.webSupported
-        out += Item(web, tr("Browser engine (WebView) %1\$s", Diagnostics.webViewVersion()),
-            if (web) tr("Up to date") else tr("Too old for some features (VPN for Layby). Update \"Android System WebView\" from Google Play."),
-            if (web) null else tr("Update"), if (web) null else { x -> openPlay(x, "com.google.android.webview") })
         return out
     }
 

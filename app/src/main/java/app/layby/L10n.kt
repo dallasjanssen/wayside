@@ -50,11 +50,15 @@ object L10n {
 
     fun set(c: Context, choice: String) { Prefs.sp(c).edit().putString(PREF, choice).commit() }
 
-    fun t(s: String): String = map[s] ?: s
+    /**
+     * The code and the translations keep Layby's own wording, so its updates merge without conflicts; the name shown
+     * is this app's.
+     */
+    fun t(s: String): String = (map[s] ?: s).replace("Wayside", "Wayside")
 }
 
 /** Translated text. With [args], the text has %1$s, %2$s… placeholders. */
 fun tr(s: String, vararg args: Any?): String {
     val t = L10n.t(s)
-    return if (args.isEmpty()) t else try { String.format(t, *args) } catch (e: Exception) { String.format(s, *args) }
+    return if (args.isEmpty()) t else try { String.format(t, *args) } catch (e: Exception) { String.format(s.replace("Wayside", "Wayside"), *args) }
 }

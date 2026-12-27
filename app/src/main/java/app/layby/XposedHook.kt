@@ -68,7 +68,7 @@ class XposedHook : IXposedHookLoadPackage {
 
     private companion object {
         const val AA = "com.google.android.projection.gearhead"
-        const val ME = "app.layby" // the applicationId in app/build.gradle.kts
+        const val ME = "com.dallas.wayside" // the applicationId in app/build.gradle.kts
         const val PLAY = "com.android.vending"
     }
 }

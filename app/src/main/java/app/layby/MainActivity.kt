@@ -46,7 +46,6 @@ class MainActivity : AppCompatActivity() {
         AaInstall.reportResult(this)
         CrashLog.install(this)
         AdBlock.init(this)
-        Vpn.init(this)
         if (isOnCarDisplay()) { showCarScreen(); return }
         title = tr("Layby")
         window.decorView.post { CrashLog.showIfAny(this) }
@@ -93,9 +92,7 @@ class MainActivity : AppCompatActivity() {
             if (connected && !driving && !userPicked) showTab(true)
             styleNav(); refreshInstallerBanner()
         }
-        // Someone who just updated from 4.x (no car connected) first sees Explore, with the "what's new" card.
-        if (CarController.ui == null && !intent.getBooleanExtra("launchpad", false) && Prefs.sp(this).getBoolean(app.layby.core.Migrate5.WHATS_NEW, false)) showTabN(1)
-        else showTab(CarController.ui != null || intent.getBooleanExtra("launchpad", false))
+        showTab(CarController.ui != null || intent.getBooleanExtra("launchpad", false))
         intent.getIntExtra("tab", -1).takeIf { it in 0..3 }?.let { showTabN(it) } // a tab to open on (guide pictures, links)
         installFromNotification(intent)
     }
@@ -223,10 +220,7 @@ class MainActivity : AppCompatActivity() {
         if (carUi == null) render()
         if (carUi == null && onPad) pad?.start()
         if (carUi == null && !onPad) { window.decorView.removeCallbacks(drivingWatch); window.decorView.post(drivingWatch) }
-        if (carUi == null) { showStatsNoticeOnce(); Stats.daily(this); Stats.flush(this) }
         if (carUi == null) Updates.check(this) { render() } // a quick look on GitHub, at most every 6 hours
-        if (carUi == null && !Sites.isFirstRun(this) && !WelcomeActivity.shouldShow(this) && !installerWarning()) Premium.maybeRemind(this)
-        if (carUi == null) Referral.refreshDaily(this)
     }
 
     /** Android Auto opens us on its own display; the phone screen is the default display. */
@@ -332,9 +326,8 @@ class MainActivity : AppCompatActivity() {
                     if (skipFix && !(failed && !AaInstall.retryAllowed(this@MainActivity))) addView(u.pill(tr(if (failed) "Try the fix again" else "Try the fix anyway"), PhoneUi.BLUE) { AaInstall.start(this@MainActivity) },
                         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = u.dp(8) })
                     else addView(u.pill(tr("How to"), PhoneUi.BLUE) {
-                        val l = L10n.lang.ifBlank { java.util.Locale.getDefault().language }.take(2)
-                        val f = if (l in setOf("it", "de", "es", "fr", "pl", "tr", "ar")) "INSTALL.$l.md" else "INSTALL.md"
-                        openLink("https://github.com/macchinina/layby/blob/main/docs/$f")
+                        val f = "INSTALL.md"
+                        openLink("https://github.com/dallasjanssen/wayside/blob/wayside/docs/$f")
                     }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = u.dp(8) })
                     addView(u.pill(tr("It works, hide"), PhoneUi.MUTED) {
                         getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean(hideKey, true).apply(); render()
@@ -342,16 +335,6 @@ class MainActivity : AppCompatActivity() {
                 })
             })
             list.addView(card, u.lp(4))
-        }
-
-        // Premium (5.0): a slim banner that stays until Premium is on, and its own section below.
-        if (!Premium.unlocked(this)) {
-            val card = u.card()
-            u.addRow(card, u.row(u.icon(res = R.drawable.ms_rocket, bg = PhoneUi.GREEN), tr("Layby Premium"),
-                Premium.cardLine() + " · " + tr("€5 once, or free with 2 friends"),
-                { startActivity(Intent(this, PremiumActivity::class.java)) },
-                u.pill(tr("Get it"), PhoneUi.GREEN, filled = true) { startActivity(Intent(this, PremiumActivity::class.java)) }))
-            list.addView(card, u.lp(12))
         }
 
         // A new version is out
@@ -378,9 +361,9 @@ class MainActivity : AppCompatActivity() {
         val kind = app.layby.core.CarKind.from(Prefs.sp(this).getString(app.layby.core.CarKind.PREF, null))
         u.addRow(yc, u.row(u.icon(res = if (kind.charging) R.drawable.ms_bolt else R.drawable.ms_local_gas, bg = PhoneUi.ACCENT), tr("What do you drive?"),
             when (kind) {
-                app.layby.core.CarKind.ELECTRIC -> tr("Electric · charging on the break screen, no fuel prices")
-                app.layby.core.CarKind.PLUG_IN -> tr("Plug-in hybrid · charging and fuel prices")
-                app.layby.core.CarKind.FUEL -> tr("Petrol, diesel, LPG or CNG · fuel prices, no charging")
+                app.layby.core.CarKind.ELECTRIC -> tr("Electric · charging on the break screen")
+                app.layby.core.CarKind.PLUG_IN -> tr("Plug-in hybrid · charging on the break screen")
+                app.layby.core.CarKind.FUEL -> tr("Petrol, diesel, LPG or CNG")
                 else -> tr("Not set · choose it: Layby shows different screens for electric and fuel cars")
             }, null))
         val kinds = listOf(app.layby.core.CarKind.ELECTRIC to tr("Electric"), app.layby.core.CarKind.PLUG_IN to tr("Plug-in"), app.layby.core.CarKind.FUEL to tr("Fuel"))
@@ -396,7 +379,7 @@ class MainActivity : AppCompatActivity() {
         // 5.0: what the car screen shows while driving (music bar, cockpit, clock) and the clock's pieces.
         val dm = app.layby.core.DriveModes.valid(Prefs.sp(this).getString(app.layby.core.DriveModes.PREF, null), Tiles.on(this, "b:spaceship"))
         u.addRow(yc, u.row(u.icon(res = R.drawable.ms_timer, bg = 0xFF263A5E.toInt()), tr("While driving"),
-            tr("Shows: %1\$s · music bar, cockpit or clock, with stops ahead, weather and music controls", when (dm) { "home" -> tr("Home"); "cockpit" -> tr("Cockpit"); "clock" -> tr("Clock"); else -> tr("Music") }),
+            tr("Shows: %1\$s · music bar, cockpit or clock, with weather and music controls", when (dm) { "home" -> tr("Home"); "cockpit" -> tr("Cockpit"); "clock" -> tr("Clock"); else -> tr("Music") }),
             { startActivity(Intent(this, ClockScreenActivity::class.java)) }, u.chevron()))
         if (kind.charging) u.addRow(yc, u.row(u.icon(res = R.drawable.ms_bolt), tr("Charging details"),
             tr("Battery size, charging target and price, for the estimates"), { startActivity(Intent(this, PauseActivity::class.java)) }, u.chevron()))
@@ -407,7 +390,7 @@ class MainActivity : AppCompatActivity() {
         val car = u.card()
         val off = Tiles.SECTIONS.count { !Tiles.on(this, it.key) }
         u.addRow(car, u.row(u.icon(res = R.drawable.ms_order, bg = PhoneUi.ACCENT), tr("Sections"),
-            if (off == 0) tr("Choose what Layby shows: Live TV, games, sport and more") else tr("%1\$s turned off · tap to change", off),
+            if (off == 0) tr("Choose what Layby shows: Live TV, streaming, music and more") else tr("%1\$s turned off · tap to change", off),
             { startActivity(Intent(this, SectionsActivity::class.java)) }, u.chevron()))
         u.addRow(car, u.row(u.icon(res = R.drawable.ms_order), tr("Car screen tiles"), tr("Put the tiles in your order, hide the ones you don't use"),
             { startActivity(Intent(this, TilesActivity::class.java)) }, u.chevron()))
@@ -424,7 +407,7 @@ class MainActivity : AppCompatActivity() {
             }))
         val mc = LaybyMediaService.enabled(this)
         u.addRow(car, u.row(u.icon(res = R.drawable.ic_fill), tr("Layby in Android Auto's media list"),
-            tr("Radio, podcasts and your music in Android Auto's own media screen, also while driving, and what plays in Layby on the media card next to Waze or Maps. Reconnect the car after switching."), null,
+            tr("Your music in Android Auto's own media screen, also while driving, and what plays in Layby on the media card next to Waze or Maps. Reconnect the car after switching."), null,
             u.pill(if (mc) tr("On") else tr("Off"), if (mc) PhoneUi.GREEN else PhoneUi.MUTED, filled = mc) { LaybyMediaService.setEnabled(this, !mc); render() }))
         list.addView(car)
 
@@ -493,7 +476,7 @@ class MainActivity : AppCompatActivity() {
             u.pill(if (moving) tr("On") else tr("Off"), if (moving) PhoneUi.GREEN else PhoneUi.MUTED, filled = moving) { AmbientView.setOn(this, !moving); render() }))
         val hap = Haptics.on(this)
         u.addRow(pref, u.row(u.icon(emoji = "📳"), tr("Vibration on the phone"),
-            tr("A short tick when you press a button for the car or play a game"), null,
+            tr("A short tick when you press a button for the car"), null,
             u.pill(if (hap) tr("On") else tr("Off"), if (hap) PhoneUi.GREEN else PhoneUi.MUTED, filled = hap) { Haptics.set(this, !hap); if (!hap) Haptics.tap(this); render() }))
         val beta = Updates.beta(this)
         if (Updates.fromStore(this)) u.addRow(pref, u.row(u.icon(res = R.drawable.ms_update, bg = 0xFF8E44AD.toInt()), tr("Updates"),
@@ -505,39 +488,16 @@ class MainActivity : AppCompatActivity() {
                 Updates.check(this, force = true) { toast(tr("Layby %1\$s is available", it.version)) }
                 render()
             }))
-        val stats = Stats.isOn(this)
-        u.addRow(pref, u.row(u.icon(res = R.drawable.ms_shield, bg = 0xFF455A64.toInt()), tr("Anonymous usage statistics"),
-            if (stats) tr("On · which features and built-in services are used, car sessions, crashes, versions. No web addresses, titles, sign-ins or location.") else tr("Off · nothing is sent"), null,
-            u.pill(if (stats) tr("On") else tr("Off"), if (stats) PhoneUi.GREEN else PhoneUi.MUTED, filled = stats) { Stats.setOn(this, !stats); Stats.setNoticeShown(this); render() }))
         if (Tiles.on(this, "x:continue") && Tiles.on(this, "x:streaming")) u.addRow(pref, u.row(u.icon(res = R.drawable.ms_clear), tr("Clear “Continue watching”"), null, {
             WatchStore.clear(this); toast(tr("Cleared"))
         }))
         list.addView(pref)
 
-        // ---- Premium: its own clear place ----
-        list.addView(u.section(tr("Layby Premium")))
-        val pr = u.card()
-        if (Premium.unlocked(this)) u.addRow(pr, u.row(u.icon(res = R.drawable.ms_rocket, bg = PhoneUi.GREEN), tr("Premium is on"), tr("Thank you! Games, every cockpit, lyrics and music videos are unlocked."), null))
-        else {
-            u.addRow(pr, u.row(u.icon(res = R.drawable.ms_rocket, bg = 0xFF5A1050.toInt()), tr("Unlock Premium"),
-                tr("All games, every cockpit look, lyrics and music videos. Layby itself stays free."), null))
-            u.addRow(pr, LinearLayout(this).apply {
-                setPadding(u.dp(12), u.dp(2), u.dp(12), u.dp(12))
-                addView(u.pill(tr("Buy · €5 once"), PhoneUi.GREEN, filled = true) { startActivity(Intent(this@MainActivity, PremiumActivity::class.java)) },
-                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = u.dp(8) })
-                addView(u.pill(tr("Free: invite 2 friends"), PhoneUi.BLUE) { startActivity(Intent(this@MainActivity, PremiumActivity::class.java)) },
-                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            })
-        }
-        u.addRow(pr, u.row(u.icon(res = R.drawable.ms_rocket), tr("I have a code"), tr("Enter a Premium or invite code"),
-            { startActivity(Intent(this, PremiumActivity::class.java)) }, u.chevron()))
-        list.addView(pr)
-
         // ---- Backup and export ----
         list.addView(u.section(tr("Backup and export")))
         val bk = u.card()
         u.addRow(bk, u.row(u.icon(res = R.drawable.ms_folder, bg = PhoneUi.GREEN), tr("Export everything"),
-            tr("Settings, services, tiles, teams, TV sources, the podcasts you follow and where you stopped, retro games and their saves, game progress and records, in one file. Sign-ins aren't included; on another phone, pick your music and photo folders again."), null,
+            tr("Settings, services, tiles, teams, TV sources, in one file. Sign-ins aren't included; on another phone, pick your music and photo folders again."), null,
             u.pill(tr("Export"), PhoneUi.GREEN, filled = true) { saveBackup.launch("Layby-backup.zip") }))
         u.addRow(bk, u.row(u.icon(res = R.drawable.ms_folder), tr("Restore a backup"), tr("From a backup file. Layby restarts afterwards."),
             { openBackup.launch(arrayOf("application/zip", "application/octet-stream")) }, u.chevron()))
@@ -546,15 +506,15 @@ class MainActivity : AppCompatActivity() {
         // ---- Help ----
         list.addView(u.section(tr("Help")))
         val help = u.card()
-        u.addRow(help, u.row(u.icon(res = R.drawable.ms_list, bg = PhoneUi.ACCENT), tr("Questions and answers"), tr("Installing, the car screen, sound, Premium"),
+        u.addRow(help, u.row(u.icon(res = R.drawable.ms_list, bg = PhoneUi.ACCENT), tr("Questions and answers"), tr("Installing, the car screen, sound"),
             { startActivity(Intent(this, HelpActivity::class.java).putExtra("faq", true)) }, u.chevron()))
         u.addRow(help, u.row(u.icon(res = R.drawable.ms_web, bg = PhoneUi.BLUE), tr("Report a problem"),
             tr("Opens a GitHub issue with your Layby version, phone, Android and browser details filled in. Add what happened and a screenshot."),
             { openLink(Diagnostics.reportUrl(this)) }, u.chevron()))
         val red = SetupCheck.items(this, null).count { it.ok == false }
         u.addRow(help, u.row(u.icon(res = R.drawable.ms_list, bg = if (red > 0) PhoneUi.RED else 0xFF455A64.toInt()), tr("Advanced"),
-            if (red > 0) tr("%1\$s things to fix in the setup check · fix for Android Auto, VPN, sound sync, ad blocking, diagnostics", red.toString())
-            else tr("Setup check, fix for Android Auto, VPN, sound sync, ad blocking, simple controls, diagnostics"),
+            if (red > 0) tr("%1\$s things to fix in the setup check · fix for Android Auto, sound sync, ad blocking, diagnostics", red.toString())
+            else tr("Setup check, fix for Android Auto, sound sync, ad blocking, simple controls, diagnostics"),
             { startActivity(Intent(this, HelpActivity::class.java).putExtra("advanced", true)) }, u.chevron()))
         list.addView(help)
 
@@ -562,9 +522,9 @@ class MainActivity : AppCompatActivity() {
         list.addView(u.section(tr("About")))
         val about = u.card()
         u.addRow(about, u.row(u.icon(res = R.drawable.ms_favorite, bg = 0xFFFF5E5B.toInt()), tr("Free, no ads"),
-            tr("If you'd like to say thanks, you can buy me a coffee."), { openLink(KOFI) }, u.pill(tr("Buy me a coffee"), PhoneUi.ACCENT, filled = true) { openLink(KOFI) }))
+            "Wayside is built on Layby by macchinina. If you like it, thank the original author.", { openLink(KOFI) }, u.pill("Support Layby", PhoneUi.ACCENT, filled = true) { openLink(KOFI) }))
         u.addRow(about, u.row(u.icon(res = R.drawable.ms_web), tr("Privacy details"), tr("Exactly what is and isn't collected"),
-            { openLink("https://github.com/macchinina/layby/blob/main/docs/PRIVACY.md") }, u.chevron()))
+            { openLink("https://github.com/dallasjanssen/wayside/blob/wayside/docs/PRIVACY.md") }, u.chevron()))
         u.addRow(about, u.row(u.icon(res = R.drawable.ms_order), tr("All versions"), tr("Release notes and downloads on GitHub"),
             { openLink(Updates.ALL_PAGE) }, u.chevron()))
         list.addView(about)
@@ -577,7 +537,7 @@ class MainActivity : AppCompatActivity() {
     }
     private val openBackup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) AlertDialog.Builder(this).setTitle(tr("Restore these settings?"))
-            .setMessage(tr("Your current settings are replaced by the ones in the file, and its games and saves are added. Sign-ins stay as they are."))
+            .setMessage(tr("Your current settings are replaced by the ones in the file. Sign-ins stay as they are."))
             .setPositiveButton(tr("Restore")) { _, _ ->
                 toast(tr("Restoring…"))
                 Backup.importAll(this, uri) { ok ->
@@ -621,22 +581,6 @@ class MainActivity : AppCompatActivity() {
             .setOnDismissListener { if (!fixing && WelcomeActivity.shouldShow(this)) startActivity(Intent(this, WelcomeActivity::class.java)) }
             .show()
         return true
-    }
-
-    /** Once, after the update that added statistics: say what's collected, with a way to turn it off. */
-    private fun showStatsNoticeOnce() {
-        if (Stats.noticeShown(this) || Sites.isFirstRun(this)) return
-        AlertDialog.Builder(this)
-            .setTitle(tr("Anonymous usage statistics"))
-            .setMessage(tr("To see which features are used and fix what breaks, Layby now sends anonymous statistics: ") +
-                tr("which features and built-in services are opened, how long it's used on the car, crashes, and the app, ") +
-                tr("Android and phone version.\n\nNever sent: web addresses, what you watch, playlists, sign-ins, what you type, ") +
-                tr("or your location. You can change this any time in Help & settings."))
-            .setCancelable(false)
-            .setPositiveButton("OK") { _, _ -> Stats.setNoticeShown(this); Stats.daily(this) }
-            .setNegativeButton(tr("Turn off")) { _, _ -> Stats.setOn(this, false); Stats.setNoticeShown(this) }
-            .setNeutralButton(tr("Details")) { _, _ -> openLink("https://github.com/macchinina/layby/blob/main/docs/PRIVACY.md"); }
-            .show()
     }
 
     private fun openLink(url: String) {

@@ -25,7 +25,7 @@ import kotlin.random.Random
  * The first time Layby opens (5.0, 8 steps, Skip on every page; existing users don't see it again):
  * 1 · Welcome. 2 · Safety. 3 · What you'll use and what you drive (EV mode). 4 · What to set up first.
  * 5 · Is Layby installed so Android Auto shows it? 6 · Permissions, one at a time. 7 · Notifications.
- * 8 · Ready: what's set, Premium, and what opens next. Settings › Permissions opens step 6 again ([EXTRA_PAGE]).
+ * 8 · Ready: what's set, and what opens next. Settings › Permissions opens step 6 again ([EXTRA_PAGE]).
  */
 class WelcomeActivity : AppCompatActivity() {
     private lateinit var u: PhoneUi
@@ -84,7 +84,7 @@ class WelcomeActivity : AppCompatActivity() {
             P_CHECK -> check()
             P_PERMS -> perms()
             P_NOTIFY -> notifications()
-            else -> premium()
+            else -> ready()
         }
     }
 
@@ -107,7 +107,7 @@ class WelcomeActivity : AppCompatActivity() {
             background = u.rounded(NAVY, 40); clipToOutline = true
         }, LinearLayout.LayoutParams(u.dp(150), u.dp(150)))
         col.addView(u.text(tr("Welcome to Layby"), 30f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, u.dp(22), 0, 0) })
-        col.addView(u.text(tr("Live TV, radio, your streaming services, games and more on your car screen."), 16f, CREAM).apply { gravity = Gravity.CENTER; setPadding(0, u.dp(8), 0, u.dp(28)) })
+        col.addView(u.text(tr("Live TV, your streaming services, Jellyfin and more on your car screen."), 16f, CREAM).apply { gravity = Gravity.CENTER; setPadding(0, u.dp(8), 0, u.dp(28)) })
         col.addView(u.bigButton(tr("Let's set it up")) { show(P_SAFETY) }, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(skip(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = u.dp(10) })
         content.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -141,11 +141,10 @@ class WelcomeActivity : AppCompatActivity() {
             tr("Pick one to start with. Everything else stays on Layby's home page for later."))
         val choices = listOf(
             Choice(tr("Live TV"), tr("Your playlists"), R.drawable.ic_tv, 0xFFB92345.toInt(), app.layby.tv.PhoneTvActivity::class.java),
-            Choice(tr("Radio"), tr("Stations worldwide"), R.drawable.ms_radio, 0xFF9F1239.toInt(), RadioActivity::class.java),
+            Choice(tr("My music"), tr("Songs on this phone"), R.drawable.ms_music, 0xFF9F1239.toInt(), MusicActivity::class.java),
             Choice(tr("Streaming"), tr("Your services"), R.drawable.ms_video, 0xFF5B3CC4.toInt(), ServicesActivity::class.java),
             Choice(tr("Phone apps"), tr("Apps on the car"), R.drawable.ms_apps, 0xFF3F4556.toInt(), PhoneAppsActivity::class.java),
             Choice(tr("My media"), tr("Plex, Jellyfin, Emby, Kodi"), R.drawable.ms_folder, 0xFF0B5C8A.toInt(), MediaServersActivity::class.java),
-            Choice(tr("Sport"), tr("Your teams"), R.drawable.ms_stadium, 0xFF166534.toInt(), TeamsActivity::class.java),
         )
         choices.chunked(2).forEach { pair ->
             val row = LinearLayout(this)
@@ -165,9 +164,9 @@ class WelcomeActivity : AppCompatActivity() {
         setOnClickListener { picked = ch.target; show(P_CHECK) }
     }
 
-    // ---------- 4 · Premium ----------
+    // ---------- 8 · ready ----------
 
-    private fun premium() {
+    private fun ready() {
         val col = column(step(P_READY), tr("You're ready"),
             tr("Here's how Layby is set up. You can change any of it in Settings."))
         val sum = u.card()
@@ -177,28 +176,7 @@ class WelcomeActivity : AppCompatActivity() {
         u.addRow(sum, u.row(null, tr("Permissions"), tr("%1\$s of %2\$s allowed", granted.toString(), total.toString())))
         u.addRow(sum, u.row(null, tr("Notifications"), if (Permissions.notificationsAllowed(this)) tr("Allowed") else tr("Off")))
         col.addView(sum)
-        if (Premium.unlocked(this)) {
-            col.addView(u.bigButton(if (picked != null) tr("Start setting up") else tr("Open Layby")) { finishWizard() }, u.lp(16))
-            return
-        }
-        col.addView(u.text(tr("Unlock everything"), 20f, bold = true).apply { setPadding(0, u.dp(20), 0, u.dp(4)) })
-        col.addView(u.text(
-            tr("Layby is free and stays free. Premium is a thank-you that unlocks the extras, for good."), 14f, PhoneUi.MUTED).apply { setPadding(0, 0, 0, u.dp(10)) })
-        val card = u.card()
-        listOf(
-            Triple(R.drawable.ms_rocket, tr("Painted cockpits"), tr("27 dashboards with live gauges, from classic cars to F1 and spaceships")),
-            Triple(R.drawable.ms_games, tr("Games on the car"), tr("Your phone is the controller: racing, card games, board games and more")),
-            Triple(R.drawable.ms_retro, tr("Retro console"), tr("Play the classic games you own, with the phone as a controller")),
-            Triple(R.drawable.ms_lyrics, tr("Lyrics and music videos"), tr("The song's words and video while your music plays")),
-            Triple(R.drawable.ms_folder, tr("My media"), tr("Your own Plex, Jellyfin, Emby or Kodi library on the car")),
-        ).forEach { (ic, t, d) -> u.addRow(card, u.row(u.icon(res = ic, bg = 0xFF26304A.toInt()), t, d)) }
-        col.addView(card)
-        col.addView(u.bigButton(tr("Get Premium · €5, forever")) {
-            picked?.let { startActivity(Intent(this, it)) } // the set-up waits underneath Premium
-            markDone(); startActivity(Intent(this, PremiumActivity::class.java)); finish()
-        }, u.lp(16))
-        col.addView(u.note(tr("One payment, no subscription. Or get it free when 2 friends join with your invite code.")))
-        col.addView(u.bigButton(if (picked != null) tr("Not now · start setting up") else tr("Not now · open Layby"), PhoneUi.BLUE, filled = false) { finishWizard() }, u.lp(12))
+        col.addView(u.bigButton(if (picked != null) tr("Start setting up") else tr("Open Layby")) { finishWizard() }, u.lp(16))
     }
 
     // ---------- helpers ----------
@@ -209,8 +187,8 @@ class WelcomeActivity : AppCompatActivity() {
         val col = column(step(P_SAFETY), tr("Safe on the road"),
             tr("Layby keeps your eyes on the road. What you can use depends on whether the car is moving."))
         val card = u.card()
-        u.addRow(card, u.row(u.icon(res = R.drawable.ms_radio, bg = 0xFF26304A.toInt()), tr("While driving"), tr("Radio, books and music keep playing. Pictures, video, games and typing stop.")))
-        u.addRow(card, u.row(u.icon(res = R.drawable.ms_video, bg = 0xFF26304A.toInt()), tr("When parked"), tr("Live TV, your services, games, cockpits and the rest.")))
+        u.addRow(card, u.row(u.icon(res = R.drawable.ms_music, bg = 0xFF26304A.toInt()), tr("While driving"), tr("Books and music keep playing. Pictures, video and typing stop.")))
+        u.addRow(card, u.row(u.icon(res = R.drawable.ms_video, bg = 0xFF26304A.toInt()), tr("When parked"), tr("Live TV, your services and the rest.")))
         u.addRow(card, u.row(u.icon(res = R.drawable.ms_apps, bg = 0xFF26304A.toInt()), tr("On the phone"), tr("Set-up, sign-in and typing happen here, never while you drive.")))
         col.addView(card)
         nav(col, next = { show(P_YOU) })
@@ -221,7 +199,7 @@ class WelcomeActivity : AppCompatActivity() {
     private fun you() {
         val col = column(step(P_YOU), tr("What will you use Layby for?"), tr("Pick any. It only changes what Layby suggests first."))
         val picked = Permissions.picked(this).toMutableSet()
-        val fams = listOf(Family.LISTEN to tr("Listen"), Family.WATCH to tr("Watch"), Family.PLAY to tr("Play"), Family.RELAX to tr("Relax"))
+        val fams = listOf(Family.LISTEN to tr("Listen"), Family.WATCH to tr("Watch"), Family.RELAX to tr("Relax"))
         val row = LinearLayout(this)
         fams.forEach { (f, label) ->
             val on = f in picked
@@ -232,13 +210,13 @@ class WelcomeActivity : AppCompatActivity() {
         }
         col.addView(row)
         col.addView(u.text(tr("What do you drive?"), 20f, bold = true).apply { setPadding(0, u.dp(22), 0, u.dp(4)) })
-        col.addView(u.text(tr("Electric cars get charging tools; the others get fuel prices. Change it any time in Settings › Your car."), 14f, PhoneUi.MUTED).apply { setPadding(0, 0, 0, u.dp(10)) })
+        col.addView(u.text(tr("Electric cars get charging tools on the break screen. Change it any time in Settings › Your car."), 14f, PhoneUi.MUTED).apply { setPadding(0, 0, 0, u.dp(10)) })
         val current = CarKind.from(Prefs.sp(this).getString(CarKind.PREF, null))
         val hint = CarKind.from(Prefs.sp(this).getString(CarKind.HINT, null))
         val card = u.card()
         listOf(CarKind.ELECTRIC, CarKind.PLUG_IN, CarKind.FUEL).forEach { k ->
             val on = current == k || (current == CarKind.UNSET && hint == k)
-            val sub = when (k) { CarKind.ELECTRIC -> tr("Charging screen, charge timer, battery glance"); CarKind.PLUG_IN -> tr("Charging tools and fuel prices"); else -> tr("Fuel prices, no charging") }
+            val sub = when (k) { CarKind.ELECTRIC -> tr("Charging screen, charge timer, battery glance"); CarKind.PLUG_IN -> tr("Charging tools"); else -> tr("No charging tools") }
             u.addRow(card, u.row(u.text(if (on) "●" else "○", 20f, if (on) POPCORN else PhoneUi.MUTED, bold = true).apply { gravity = Gravity.CENTER; minWidth = u.dp(28) },
                 kindLabel(k), sub, { Prefs.sp(this).edit().putString(CarKind.PREF, k.id).apply(); show(P_YOU) }))
         }

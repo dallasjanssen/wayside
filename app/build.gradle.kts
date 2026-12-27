@@ -11,22 +11,22 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
 
     defaultConfig {
-        applicationId = "app.layby"
+        applicationId = "com.dallas.wayside" // the code keeps the app.layby package, so Layby's updates merge cleanly
         minSdk = 26
         targetSdk = 35
-        versionCode = 140
-        versionName = "5.0.0"
+        versionCode = 1
+        versionName = "1.0.0-beta1"
     }
 
     // Release signing: the key is never stored in the repository. GitHub Actions passes it in from
     // repository secrets (see docs/RELEASING.md). Without it, release builds fall back to the debug key.
-    val keystore = System.getenv("LAYBY_KEYSTORE")
+    val keystore = System.getenv("WAYSIDE_KEYSTORE")
     signingConfigs {
         if (keystore != null) create("release") {
             storeFile = file(keystore)
-            storePassword = System.getenv("LAYBY_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("LAYBY_KEY_ALIAS")
-            keyPassword = System.getenv("LAYBY_KEY_PASSWORD")
+            storePassword = System.getenv("WAYSIDE_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("WAYSIDE_KEY_ALIAS")
+            keyPassword = System.getenv("WAYSIDE_KEY_PASSWORD")
         }
     }
     buildTypes {
@@ -50,15 +50,13 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.12.1")
-    // WireGuard inside Layby (built from wg/ by CI with gomobile; see .github/workflows/build.yml)
-    implementation(files("libs/laybywg.aar"))
     // Live TV: player (HLS + DASH + MPEG-TS) and background checks of the sources
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
-    implementation("androidx.media3:media3-extractor:1.4.1") // IcyInfo: the song a radio station announces
+    implementation("androidx.media3:media3-extractor:1.4.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.4.1")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
-    // 5.0: podcasts, your music and play positions (a small database on the phone; nothing is sent anywhere)
+    // your music (a small database on the phone; nothing is sent anywhere)
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
@@ -76,7 +74,6 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("com.willowtreeapps.assertk:assertk:0.28.1")
-    testImplementation("net.sf.kxml:kxml2:2.3.0") // a real XML parser for the podcast feed tests
     testImplementation("org.json:json:20231013") // the real org.json for the backup tests (Android's is a stub there)
 }
 

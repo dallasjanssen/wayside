@@ -17,10 +17,16 @@ object Prefs {
     // The country only changes when you cross a border: asked at most once a minute (the cockpit reads this 20 times a second).
     private var autoMilesAt = 0L
     private var autoMilesValue = false
+    /** The country the phone is in (its network), else the one in its settings. */
+    private fun country(c: Context): String {
+        val net = try { c.getSystemService(android.telephony.TelephonyManager::class.java)?.networkCountryIso } catch (_: Exception) { null }
+        return (net?.takeIf { it.length == 2 } ?: java.util.Locale.getDefault().country).uppercase()
+    }
+
     private fun autoMiles(c: Context): Boolean {
         val now = android.os.SystemClock.elapsedRealtime()
         if (autoMilesAt == 0L || now - autoMilesAt > 60_000) {
-            autoMilesValue = WhereToWatch.autoCountry(c) in setOf("GB", "US", "LR", "MM", "IM", "JE", "GG", "GI", "PR")
+            autoMilesValue = country(c) in setOf("GB", "US", "LR", "MM", "IM", "JE", "GG", "GI", "PR")
             autoMilesAt = now
         }
         return autoMilesValue

@@ -177,7 +177,7 @@ class TvPlayer(
             player.prepare()
             player.playWhenReady = true
         } catch (e: IllegalStateException) {
-            android.util.Log.w("Layby", "TvPlayer.start skipped", e)
+            android.util.Log.w("Wayside", "TvPlayer.start skipped", e)
         }
     }
 

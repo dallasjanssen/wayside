@@ -158,7 +158,7 @@ object Plex {
             requestMethod = method; connectTimeout = 8_000; readTimeout = 15_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-Plex-Client-Identifier", MediaServers.clientId(c))
-            setRequestProperty("X-Plex-Product", "Layby"); setRequestProperty("X-Plex-Version", Updates.current(c))
+            setRequestProperty("X-Plex-Product", "Wayside"); setRequestProperty("X-Plex-Version", Updates.current(c))
             setRequestProperty("X-Plex-Device", Build.MODEL); setRequestProperty("X-Plex-Platform", "Android")
             token?.let { setRequestProperty("X-Plex-Token", it) }
         }

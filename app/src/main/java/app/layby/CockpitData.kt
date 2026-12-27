@@ -145,8 +145,11 @@ object CockpitData {
         lastFix = null; gpsAltitude = null; gpsAltitudeAt = 0L
     }
 
-    /** Layby's own service, which asks Open-Meteo (paid plan, key kept on the server) and shares answers per area. */
-    private const val AREA_FN = "https://lbxoiugztewxuozsrwda.supabase.co/functions/v1/area-data"
+    /** Open-Meteo, asked directly (free for personal use, no account). The position is rounded to about 1 km. */
+    private const val WEATHER = "https://api.open-meteo.com/v1/forecast?current=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m," +
+        "weather_code,is_day,wind_direction_10m,wind_gusts_10m,apparent_temperature,dew_point_2m,precipitation,cloud_cover,visibility,uv_index" +
+        "&daily=sunrise,sunset&forecast_days=1&timezone=auto"
+    private const val AIR = "https://air-quality-api.open-meteo.com/v1/air-quality?current=european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,uv_index&timezone=auto"
     @Volatile private var fetching = false
     @Volatile private var fetchedLat = Double.NaN
     @Volatile private var fetchedLon = Double.NaN
@@ -170,9 +173,10 @@ object CockpitData {
         val lat = "%.2f".format(Locale.ROOT, l.latitude); val lon = "%.2f".format(Locale.ROOT, l.longitude)
         Net.io.execute {
             try {
-                val r = JSONObject(get("$AREA_FN?lat=$lat&lon=$lon"))
-                val w = r.getJSONObject("weather")
-                val a = r.optJSONObject("air")
+                val at = "&latitude=$lat&longitude=$lon"
+                val r = JSONObject(get(WEATHER + at))
+                val w = r.getJSONObject("current")
+                val a = try { JSONObject(get(AIR + at)).optJSONObject("current") } catch (_: Exception) { null } // the weather is enough without it
                 val d = r.optJSONObject("daily")
                 fun JSONObject?.num(k: String): Double? = this?.takeIf { it.has(k) && !it.isNull(k) }?.optDouble(k)?.takeIf { !it.isNaN() }
                 weather = Weather(
@@ -186,7 +190,7 @@ object CockpitData {
                     dewC = w.num("dew_point_2m"), precipMm = w.num("precipitation"), cloudPct = w.num("cloud_cover")?.toInt(),
                     visibilityM = w.num("visibility"), uv = w.num("uv_index") ?: a.num("uv_index"),
                     pm10 = a.num("pm10"), no2 = a.num("nitrogen_dioxide"), ozone = a.num("ozone"),
-                    sunrise = d?.optString("sunrise")?.ifBlank { null }, sunset = d?.optString("sunset")?.ifBlank { null },
+                    sunrise = d?.optJSONArray("sunrise")?.optString(0)?.ifBlank { null }, sunset = d?.optJSONArray("sunset")?.optString(0)?.ifBlank { null },
                 )
                 fetchedLat = l.latitude; fetchedLon = l.longitude; failures = 0
             } catch (_: Exception) {
@@ -201,7 +205,7 @@ object CockpitData {
     private fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10000; c.readTimeout = 10000
-        c.setRequestProperty("User-Agent", "Layby")
+        c.setRequestProperty("User-Agent", "Wayside")
         return c.inputStream.bufferedReader().use { it.readText() }
     }
 }
