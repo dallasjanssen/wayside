@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 4×2 and bigger: car status, what's playing and four shortcuts -->
+<!-- Car status and four shortcuts -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:padding="10dp" android:background="@drawable/widget_bg">
@@ -10,7 +10,6 @@
         <TextView android:id="@+id/w_car_on" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/w_ok" android:visibility="gone" />
         <TextView android:id="@+id/w_car_off" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/w_sub" />
     </LinearLayout>
-    <include layout="@layout/widget_music_row" android:layout_width="match_parent" android:layout_height="wrap_content" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="40dp"
         android:orientation="horizontal" android:layout_marginTop="8dp">
         <LinearLayout android:id="@+id/w_sc1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"

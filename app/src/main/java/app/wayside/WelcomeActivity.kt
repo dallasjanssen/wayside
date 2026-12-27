@@ -12,15 +12,13 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
-import app.wayside.core.CarKind
-import app.wayside.core.Family
 import app.wayside.core.Permissions
 
 /**
- * The first time Wayside opens (5.0, 8 steps, Skip on every page; existing users don't see it again):
- * 1 · Welcome. 2 · Safety. 3 · What you'll use and what you drive (EV mode). 4 · What to set up first.
- * 5 · Is Wayside installed so Android Auto shows it? 6 · Permissions, one at a time. 7 · Notifications.
- * 8 · Ready: what's set, and what opens next. Settings › Permissions opens step 6 again ([EXTRA_PAGE]).
+ * The first time Wayside opens (7 steps, Skip on every page; existing users don't see it again):
+ * 1 · Welcome. 2 · Safety. 3 · What to set up first. 4 · Is Wayside installed so Android Auto shows it?
+ * 5 · Permissions, one at a time. 6 · Notifications. 7 · Ready: what's set, and what opens next.
+ * Settings › Permissions opens step 5 again ([EXTRA_PAGE]).
  */
 class WelcomeActivity : AppCompatActivity() {
     private lateinit var u: PhoneUi
@@ -74,7 +72,6 @@ class WelcomeActivity : AppCompatActivity() {
         when (p) {
             P_WELCOME -> welcome()
             P_SAFETY -> safety()
-            P_YOU -> you()
             P_CHOOSE -> choose()
             P_CHECK -> check()
             P_PERMS -> perms()
@@ -107,7 +104,7 @@ class WelcomeActivity : AppCompatActivity() {
         content.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
-    // ---------- 2 · installation check ----------
+    // ---------- 4 · installation check ----------
 
     private fun check() {
         val col = column(step(P_CHECK), tr("Is everything installed?"),
@@ -135,7 +132,6 @@ class WelcomeActivity : AppCompatActivity() {
             tr("Pick one to start with. Everything else stays on Wayside's home page for later."))
         val choices = listOf(
             Choice(tr("Live TV"), tr("Your playlists"), R.drawable.ic_tv, 0xFFB92345.toInt(), app.wayside.tv.PhoneTvActivity::class.java),
-            Choice(tr("My music"), tr("Songs on this phone"), R.drawable.ms_music, 0xFF9F1239.toInt(), MusicActivity::class.java),
             Choice(tr("Streaming"), tr("Your services"), R.drawable.ms_video, 0xFF5B3CC4.toInt(), ServicesActivity::class.java),
             Choice(tr("Phone apps"), tr("Apps on the car"), R.drawable.ms_apps, 0xFF3F4556.toInt(), PhoneAppsActivity::class.java),
             Choice(tr("My media"), "Your Jellyfin library", R.drawable.ms_folder, 0xFF0B5C8A.toInt(), MediaServersActivity::class.java),
@@ -158,15 +154,14 @@ class WelcomeActivity : AppCompatActivity() {
         setOnClickListener { picked = ch.target; show(P_CHECK) }
     }
 
-    // ---------- 8 · ready ----------
+    // ---------- 7 · ready ----------
 
     private fun ready() {
         val col = column(step(P_READY), tr("You're ready"),
             tr("Here's how Wayside is set up. You can change any of it in Settings."))
         val sum = u.card()
-        val granted = Permissions.relevant(Permissions.picked(this)).count { Permissions.status(this, it) == Permissions.Status.GRANTED }
-        val total = Permissions.relevant(Permissions.picked(this)).count { Permissions.status(this, it) != Permissions.Status.NOT_NEEDED }
-        u.addRow(sum, u.row(null, tr("Your car"), kindLabel(CarKind.from(Prefs.sp(this).getString(CarKind.PREF, null)))))
+        val granted = Permissions.relevant().count { Permissions.status(this, it) == Permissions.Status.GRANTED }
+        val total = Permissions.relevant().size
         u.addRow(sum, u.row(null, tr("Permissions"), tr("%1\$s of %2\$s allowed", granted.toString(), total.toString())))
         u.addRow(sum, u.row(null, tr("Notifications"), if (Permissions.notificationsAllowed(this)) tr("Allowed") else tr("Off")))
         col.addView(sum)
@@ -181,75 +176,35 @@ class WelcomeActivity : AppCompatActivity() {
         val col = column(step(P_SAFETY), tr("Safe on the road"),
             tr("Wayside keeps your eyes on the road. Nothing is locked away: every part works whenever you want it."))
         val card = u.card()
-        u.addRow(card, u.row(u.icon(res = R.drawable.ms_music, bg = 0xFF26304A.toInt()), tr("Music and books"), tr("Keep playing all the time.")))
         u.addRow(card, u.row(u.icon(res = R.drawable.ms_video, bg = 0xFF26304A.toInt()), tr("Live TV and your services"), tr("Always there when you want them.")))
         u.addRow(card, u.row(u.icon(res = R.drawable.ms_apps, bg = 0xFF26304A.toInt()), tr("On the phone"), tr("Set-up, sign-in and typing happen here.")))
         col.addView(card)
-        nav(col, next = { show(P_YOU) })
+        nav(col, next = { show(P_CHOOSE) })
     }
 
-    // ---------- 3 · what you'll use, and what you drive ----------
-
-    private fun you() {
-        val col = column(step(P_YOU), tr("What will you use Wayside for?"), tr("Pick any. It only changes what Wayside suggests first."))
-        val picked = Permissions.picked(this).toMutableSet()
-        val fams = listOf(Family.LISTEN to tr("Listen"), Family.WATCH to tr("Watch"), Family.RELAX to tr("Relax"))
-        val row = LinearLayout(this)
-        fams.forEach { (f, label) ->
-            val on = f in picked
-            row.addView(u.pill(label, PhoneUi.BLUE, filled = on) {
-                if (f in picked) picked -= f else picked += f
-                Permissions.setPicked(this, picked); show(P_YOU)
-            }, LinearLayout.LayoutParams(0, u.dp(48), 1f).apply { setMargins(u.dp(4), 0, u.dp(4), 0) })
-        }
-        col.addView(row)
-        col.addView(u.text(tr("What do you drive?"), 20f, bold = true).apply { setPadding(0, u.dp(22), 0, u.dp(4)) })
-        col.addView(u.text(tr("Electric cars get charging tools on the break screen. Change it any time in Settings › Your car."), 14f, PhoneUi.MUTED).apply { setPadding(0, 0, 0, u.dp(10)) })
-        val current = CarKind.from(Prefs.sp(this).getString(CarKind.PREF, null))
-        val hint = CarKind.from(Prefs.sp(this).getString(CarKind.HINT, null))
-        val card = u.card()
-        listOf(CarKind.ELECTRIC, CarKind.PLUG_IN, CarKind.FUEL).forEach { k ->
-            val on = current == k || (current == CarKind.UNSET && hint == k)
-            val sub = when (k) { CarKind.ELECTRIC -> tr("Charging screen, charge timer, battery glance"); CarKind.PLUG_IN -> tr("Charging tools"); else -> tr("No charging tools") }
-            u.addRow(card, u.row(u.text(if (on) "●" else "○", 20f, if (on) POPCORN else PhoneUi.MUTED, bold = true).apply { gravity = Gravity.CENTER; minWidth = u.dp(28) },
-                kindLabel(k), sub, { Prefs.sp(this).edit().putString(CarKind.PREF, k.id).apply(); show(P_YOU) }))
-        }
-        col.addView(card)
-        if (current == CarKind.UNSET && hint != CarKind.UNSET) col.addView(u.note(tr("Your car told Android Auto what it runs on, so we picked that for you.")))
-        nav(col, next = {
-            if (current == CarKind.UNSET && hint != CarKind.UNSET) Prefs.sp(this).edit().putString(CarKind.PREF, hint.id).apply()
-            show(P_CHOOSE)
-        })
-    }
-
-    private fun kindLabel(k: CarKind) = when (k) {
-        CarKind.ELECTRIC -> tr("Electric"); CarKind.PLUG_IN -> tr("Plug-in hybrid"); CarKind.FUEL -> tr("Petrol, diesel, LPG or CNG"); else -> tr("Not set")
-    }
-
-    // ---------- 6 · permissions ----------
+    // ---------- 5 · permissions ----------
 
     private fun perms() {
         val col = column(step(P_PERMS), tr("Permissions"),
             tr("Allow only what you want: each one opens Android's own screen. Everything else works without them."))
         val card = u.card()
-        val list = Permissions.relevant(Permissions.picked(this)).filter { Permissions.status(this, it) != Permissions.Status.NOT_NEEDED }
+        val list = Permissions.relevant()
         list.forEach { p ->
             val st = Permissions.status(this, p)
             val right = when {
                 st == Permissions.Status.GRANTED -> u.text(tr("Allowed"), 13f, PhoneUi.GREEN, bold = true)
-                p.onCarOnly -> u.text(tr("On the car"), 13f, PhoneUi.MUTED, bold = true)
                 else -> u.pill(if (st == Permissions.Status.DENIED) tr("Allow in Settings") else tr("Allow"), PhoneUi.BLUE, filled = true) { Permissions.ask(this, p) }
             }
             u.addRow(card, u.row(null, p.title, p.why, null, right))
         }
         col.addView(card)
-        val next = list.firstOrNull { !it.onCarOnly && Permissions.status(this, it) == Permissions.Status.NOT_SET }
+        val next = list.firstOrNull { Permissions.status(this, it) == Permissions.Status.NOT_SET }
         if (next != null) col.addView(u.bigButton(tr("Allow the next one: %1\$s", next.title), PhoneUi.BLUE, filled = false) { Permissions.ask(this, next) }, u.lp(14))
         col.addView(u.note(tr("Change these any time in Settings › Permissions.")))
         nav(col, next = { if (alone) finish() else show(P_NOTIFY) })
     }
 
-    // ---------- 7 · notifications ----------
+    // ---------- 6 · notifications ----------
 
     private fun notifications() {
         val col = column(step(P_NOTIFY), tr("Notifications"),
@@ -295,11 +250,11 @@ class WelcomeActivity : AppCompatActivity() {
         const val EXTRA_PAGE = "page"
         /** The notifications step was shown: Wayside no longer asks for notifications by itself when it opens. */
         const val NOTIFY_SEEN = "notify_step_seen"
-        const val P_WELCOME = 0; const val P_SAFETY = 1; const val P_YOU = 2; const val P_CHOOSE = 3
-        const val P_CHECK = 4; const val P_PERMS = 5; const val P_NOTIFY = 6; const val P_READY = 7
-        /** 5.0: the guide opens once for everyone, new or updating from 4.x, to set the car, the permissions and the rest. */
+        const val P_WELCOME = 0; const val P_SAFETY = 1; const val P_CHOOSE = 2
+        const val P_CHECK = 3; const val P_PERMS = 4; const val P_NOTIFY = 5; const val P_READY = 6
+        /** 5.0: the guide opens once for everyone, new or updating from 4.x, to set the permissions and the rest. */
         const val DONE_5 = "welcome_done_5b" // "b": beta2 marked it done as soon as it opened, so beta testers see it once more
-        private const val AT = "welcome_page_5"
+        private const val AT = "welcome_page_6"
 
         /** Settings › Advanced: the whole guide again, from the first page. Nothing already set is lost. */
         fun runAgain(c: Context) {

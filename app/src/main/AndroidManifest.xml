@@ -14,14 +14,9 @@
     <!-- Lets the app draw its own screen (the web page) on the Android Auto display -->
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
-    <!-- Speed for the cockpits -->
-    <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
-    <!-- Spaceship mode only: GPS speed when the car doesn't share it, and the local weather -->
+    <!-- Night colours (sunset where you are) and websites you allow to use your location -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- Spaceship mode's drive view: odometer, fuel or battery level and range, where the car shares them -->
-    <uses-permission android:name="com.google.android.gms.permission.CAR_MILEAGE" />
-    <uses-permission android:name="com.google.android.gms.permission.CAR_FUEL" />
     <!-- Recording TV programmes in the background, on time, and again after a phone restart -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -33,9 +28,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
-    <!-- So the app can see whether Spotify is installed (Android 11+ package visibility) -->
     <queries>
-        <package android:name="com.spotify.music" />
         <!-- Setup check: Android Auto and the system WebView versions -->
         <package android:name="com.google.android.projection.gearhead" />
         <package android:name="com.google.android.webview" />
@@ -133,11 +126,6 @@
             </intent-filter>
         </receiver>
 
-        <activity
-            android:name=".ScreensaverActivity"
-            android:exported="false"
-            android:screenOrientation="sensorLandscape" />
-
         <!-- Phone screen on the car display -->
         <activity
             android:name=".MirrorActivity"
@@ -170,39 +158,25 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-
         <activity
             android:name=".PhoneAppsActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".ScreensaverSettingsActivity"
-            android:exported="false" />
-
-        <activity
-            android:name=".ClockScreenActivity"
-            android:exported="false" />
-
-        <activity
             android:name=".PhoneWebActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
         <activity android:name=".WelcomeActivity" android:exported="false" android:screenOrientation="portrait" />
-        <activity android:name=".MusicActivity" android:exported="false" />
         <activity android:name=".PickedVideosActivity" android:exported="false" />
-        <activity android:name=".PauseActivity" android:exported="false" />
         <activity android:name=".StreamingActivity" android:exported="false" />
-        <receiver android:name=".PauseAlarm" android:exported="false" />
-        <activity android:name=".TeamsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".TilesActivity" android:exported="false" />
         <activity android:name=".SectionsActivity" android:exported="false" />
         <activity android:name=".HelpActivity" android:exported="false" />
-        <activity android:name=".CockpitPickerActivity" android:exported="false" android:screenOrientation="portrait" />
         <!-- Shizuku tells Wayside it's running through this (ShizukuInstall.kt); only Shizuku can call it. -->
         <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="${applicationId}.shizuku"
             android:multiprocess="false" android:enabled="true" android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-        <!-- Home-screen widget: the song and four shortcuts (WaysideWidget.kt) -->
+        <!-- Home-screen widget: car status and shortcuts (WaysideWidget.kt) -->
         <receiver android:name=".WaysideWidget" android:exported="true" android:label="Wayside">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -211,7 +185,6 @@
         </receiver>
         <activity android:name=".WidgetActionActivity" android:exported="false" android:noHistory="true"
             android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <activity android:name=".SpaceshipActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
 
         <!-- Share › Wayside from any app: opens the link on the car screen -->
         <activity
@@ -228,11 +201,11 @@
             </intent-filter>
         </activity>
 
-        <!-- Follows what your music app is playing, for the driving screen (needs "notification access") -->
+        <!-- A navigation app's next turn, for the screen behind the steering wheel (needs "notification access") -->
         <service
             android:name=".NowPlayingService"
             android:exported="true"
-            android:label="Wayside · what's playing"
+            android:label="Wayside · navigation turns"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
@@ -241,7 +214,7 @@
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apk_paths" />
         </provider>
-        <!-- 5.0: Wayside as a media app (your music) in Android Auto's media list, on unless turned off in Settings. -->
+        <!-- 5.0: Wayside as a media app in Android Auto's media list, on unless turned off in Settings. -->
         <service
             android:name=".WaysideMediaService"
             android:enabled="true"

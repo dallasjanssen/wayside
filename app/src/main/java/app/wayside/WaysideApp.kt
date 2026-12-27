@@ -14,7 +14,6 @@ class WaysideApp : Application() {
         WaysideMediaService.sync(this)
         // Later, never while Android Auto may be starting the car service in this very process.
         Net.main.postDelayed({ try { Cluster.apply(this) } catch (_: Exception) {} }, 10_000)
-        try { Pause.restore(this) } catch (_: Exception) {}
         try { CrashLog.install(this) } catch (_: Exception) {}
         L10n.init(this)
         Fonts.init(this)

@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity() {
         exploreList = tabList(); libraryList = tabList()
         exploreScroll = ScrollView(this).apply { setBackgroundColor(PhoneUi.BG); addView(exploreList) }
         libraryScroll = ScrollView(this).apply { setBackgroundColor(PhoneUi.BG); addView(libraryList) }
-        tabs = PhoneTabs(this, ui) { renderTab() }
+        tabs = PhoneTabs(this, ui)
         val content = android.widget.FrameLayout(this).apply {
             addView(lps, android.widget.FrameLayout.LayoutParams(-1, -1))
             addView(exploreScroll, android.widget.FrameLayout.LayoutParams(-1, -1))
@@ -185,8 +185,6 @@ class MainActivity : AppCompatActivity() {
         bar.addView(item(tr("Settings"), R.drawable.ms_edit, tab == 3) { showTabN(3) }, LinearLayout.LayoutParams(0, -1, 1f))
     }
 
-    /** The cockpit's look: grouped like on the car; the car's cockpit switches to it at once if it's open. */
-    /** The team radio messages: tap one to play it on the car. */
     @Deprecated("Android's installer answers here")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
@@ -339,41 +337,12 @@ class MainActivity : AppCompatActivity() {
             list.addView(card, u.lp(4))
         }
 
-        // ---- Your car (5.0): first, because it changes which screens Wayside has ----
-        list.addView(u.section(tr("Your car")))
-        val yc = u.card()
-        val kind = app.wayside.core.CarKind.from(Prefs.sp(this).getString(app.wayside.core.CarKind.PREF, null))
-        u.addRow(yc, u.row(u.icon(res = if (kind.charging) R.drawable.ms_bolt else R.drawable.ms_local_gas, bg = PhoneUi.ACCENT), tr("What do you drive?"),
-            when (kind) {
-                app.wayside.core.CarKind.ELECTRIC -> tr("Electric · charging on the break screen")
-                app.wayside.core.CarKind.PLUG_IN -> tr("Plug-in hybrid · charging on the break screen")
-                app.wayside.core.CarKind.FUEL -> tr("Petrol, diesel, LPG or CNG")
-                else -> tr("Not set · choose it: Wayside shows different screens for electric and fuel cars")
-            }, null))
-        val kinds = listOf(app.wayside.core.CarKind.ELECTRIC to tr("Electric"), app.wayside.core.CarKind.PLUG_IN to tr("Plug-in"), app.wayside.core.CarKind.FUEL to tr("Fuel"))
-        u.addRow(yc, LinearLayout(this).apply {
-            setPadding(u.dp(12), u.dp(2), u.dp(12), u.dp(12))
-            kinds.forEachIndexed { i, (k, name) ->
-                addView(u.pill(name, PhoneUi.BLUE, filled = k == kind) {
-                    Prefs.sp(this@MainActivity).edit().putString(app.wayside.core.CarKind.PREF, k.id).apply(); render()
-                }.apply { textSize = 15f; gravity = Gravity.CENTER; setPadding(u.dp(8), u.dp(12), u.dp(8), u.dp(12)) },
-                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i < kinds.size - 1) rightMargin = u.dp(8) })
-            }
-        })
-        // 5.0: the calm clock screen and its pieces.
-        u.addRow(yc, u.row(u.icon(res = R.drawable.ms_timer, bg = 0xFF263A5E.toInt()), tr("Clock screen"),
-            tr("Style, pieces and background of the calm clock screen"),
-            { startActivity(Intent(this, ClockScreenActivity::class.java)) }, u.chevron()))
-        if (kind.charging) u.addRow(yc, u.row(u.icon(res = R.drawable.ms_bolt), tr("Charging details"),
-            tr("Battery size, charging target and price, for the estimates"), { startActivity(Intent(this, PauseActivity::class.java)) }, u.chevron()))
-        list.addView(yc)
-
         // ---- Home Assistant button ----
         list.addView(u.section("Home Assistant button"))
         val hb = u.card()
         val set = GarageButton.isSet(this)
         u.addRow(hb, u.row(u.icon(res = R.drawable.ic_garage), if (set) GarageButton.name(this) else "Garage or door",
-            if (set) "On the car's home and driving screens" + (if (GarageButton.confirm(this)) " · asks for a second tap" else " · works on the first tap")
+            if (set) "On the car's home screen" + (if (GarageButton.confirm(this)) " · asks for a second tap" else " · works on the first tap")
             else "A button on the car screen that calls a Home Assistant webhook, parked or driving", { garageDialog() }, u.chevron()))
         list.addView(hb)
 
@@ -382,24 +351,24 @@ class MainActivity : AppCompatActivity() {
         val car = u.card()
         val off = Tiles.SECTIONS.count { !Tiles.on(this, it.key) }
         u.addRow(car, u.row(u.icon(res = R.drawable.ms_order, bg = PhoneUi.ACCENT), tr("Sections"),
-            if (off == 0) tr("Choose what Wayside shows: Live TV, streaming, music and more") else tr("%1\$s turned off · tap to change", off),
+            if (off == 0) tr("Choose what Wayside shows: Live TV, streaming, videos and more") else tr("%1\$s turned off · tap to change", off),
             { startActivity(Intent(this, SectionsActivity::class.java)) }, u.chevron()))
         u.addRow(car, u.row(u.icon(res = R.drawable.ms_order), tr("Car screen tiles"), tr("Put the tiles in your order, hide the ones you don't use"),
             { startActivity(Intent(this, TilesActivity::class.java)) }, u.chevron()))
-        u.addRow(car, u.row(u.icon(res = R.drawable.ms_apps), tr("Permissions"), tr("Location, car data, phone videos and more, one at a time"),
+        u.addRow(car, u.row(u.icon(res = R.drawable.ms_apps), tr("Permissions"), tr("Location, phone videos and more, one at a time"),
             { startActivity(Intent(this, WelcomeActivity::class.java).putExtra(WelcomeActivity.EXTRA_PAGE, WelcomeActivity.P_PERMS)) }, u.chevron()))
         u.addRow(car, u.row(u.icon(res = R.drawable.ms_apps), tr("Notifications"), tr("Which ones Wayside sends"),
             { startActivity(Intent(this, WelcomeActivity::class.java).putExtra(WelcomeActivity.EXTRA_PAGE, WelcomeActivity.P_NOTIFY)) }, u.chevron()))
-        val lyricsOn = NowPlaying.hasAccess(this)
-        u.addRow(car, u.row(u.icon(res = R.drawable.ms_lyrics, bg = 0xFFFFFFFF.toInt()), tr("Music on the car"),
-            if (lyricsOn) tr("On · follows what Spotify, YouTube Music or Amazon Music plays") else tr("Tap to allow “notification access”, so Wayside can follow what Spotify, YouTube Music or Amazon Music plays"),
+        val nav = NowPlaying.hasAccess(this)
+        u.addRow(car, u.row(u.icon(res = R.drawable.ms_screen), tr("Navigation turns behind the wheel"),
+            if (nav) tr("On · shows your navigation app's next turn on the screen behind the steering wheel") else tr("Tap to allow “notification access”, so Wayside can show your navigation app's next turn behind the steering wheel"),
             { if (!NowPlaying.openAccessSettings(this)) toast(tr("Open Settings › Notifications › Notification access")) },
-            u.pill(if (lyricsOn) tr("On") else tr("Off"), if (lyricsOn) PhoneUi.GREEN else PhoneUi.MUTED, filled = lyricsOn) {
+            u.pill(if (nav) tr("On") else tr("Off"), if (nav) PhoneUi.GREEN else PhoneUi.MUTED, filled = nav) {
                 if (!NowPlaying.openAccessSettings(this)) toast(tr("Open Settings › Notifications › Notification access"))
             }))
         val mc = WaysideMediaService.enabled(this)
         u.addRow(car, u.row(u.icon(res = R.drawable.ic_fill), tr("Wayside in Android Auto's media list"),
-            tr("Your music in Android Auto's own media screen, also while driving, and what plays in Wayside on the media card next to Waze or Maps. Reconnect the car after switching."), null,
+            tr("What plays in Wayside on Android Auto's media card, next to Waze or Maps. Reconnect the car after switching."), null,
             u.pill(if (mc) tr("On") else tr("Off"), if (mc) PhoneUi.GREEN else PhoneUi.MUTED, filled = mc) { WaysideMediaService.setEnabled(this, !mc); render() }))
         list.addView(car)
 
@@ -458,10 +427,6 @@ class MainActivity : AppCompatActivity() {
         val pref = u.card()
         val langName = L10n.LANGUAGES[L10n.chosen(this)].takeUnless { it.isNullOrEmpty() } ?: tr("Phone's language")
         u.addRow(pref, u.row(u.icon(res = R.drawable.ms_web, bg = 0xFF3949AB.toInt()), tr("Language"), langName, { chooseLanguage() }, u.chevron()))
-        val miles = Prefs.miles(this)
-        u.addRow(pref, u.row(u.icon(res = R.drawable.ms_rocket, bg = 0xFF283593.toInt()), tr("Speed and distances"), if (miles) "mph · miles" else "km/h · km",
-            { Prefs.setMiles(this, !miles); render() },
-            u.pill(if (miles) "mph" else "km/h", PhoneUi.BLUE, filled = true) { Prefs.setMiles(this, !miles); render() }))
         val moving = AmbientView.isOn(this)
         u.addRow(pref, u.row(u.icon(res = R.drawable.ms_landscape, bg = 0xFF2A2F6B.toInt()), tr("Moving background"),
             tr("Soft waves of light behind the car's home screen"), null,
@@ -489,7 +454,7 @@ class MainActivity : AppCompatActivity() {
         list.addView(u.section(tr("Backup and export")))
         val bk = u.card()
         u.addRow(bk, u.row(u.icon(res = R.drawable.ms_folder, bg = PhoneUi.GREEN), tr("Export everything"),
-            tr("Settings, services, tiles, teams, TV sources, in one file. Sign-ins aren't included; on another phone, pick your music and photo folders again."), null,
+            tr("Settings, services, tiles, TV sources, in one file. Sign-ins aren't included; on another phone, add your Google Drive videos again."), null,
             u.pill(tr("Export"), PhoneUi.GREEN, filled = true) { saveBackup.launch("Wayside-backup.zip") }))
         u.addRow(bk, u.row(u.icon(res = R.drawable.ms_folder), tr("Restore a backup"), tr("From a backup file. Wayside restarts afterwards."),
             { openBackup.launch(arrayOf("application/zip", "application/octet-stream")) }, u.chevron()))

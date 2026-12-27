@@ -4,24 +4,24 @@ import android.content.Context
 
 /** What the car's second side button opens: chosen in Settings › Car screen. */
 object SideButton {
-    const val TV = "tv"; const val MUSIC = "music"; const val LAST = "last"; private const val SITE = "site:"
+    const val TV = "tv"; const val LAST = "last"; private const val SITE = "site:"
 
-    /** The chosen action; one whose section is turned off in Sections falls back to the music player. */
-    fun get(c: Context): String = (Prefs.sp(c).getString("side_button", TV) ?: TV).let { if (allowed(c, it)) it else MUSIC }
+    /** The chosen action; one that's gone (4.x's "music") or whose section is turned off falls back to Live TV. */
+    fun get(c: Context): String = (Prefs.sp(c).getString("side_button", TV) ?: TV).let { if (it != "music" && allowed(c, it)) it else TV }
 
     private fun allowed(c: Context, v: String) = when (v) {
-        TV -> Tiles.on(c, "b:tv"); MUSIC -> true
+        TV -> Tiles.on(c, "b:tv")
         LAST -> Tiles.on(c, "x:streaming") && Tiles.on(c, "x:continue")
         else -> Tiles.on(c, "x:streaming")
     }
     fun set(c: Context, v: String) { Prefs.sp(c).edit().putString("side_button", v).apply(); CarController.ui?.let { u -> u.post { u.refreshSideButton() } } }
     fun site(name: String) = SITE + name
 
-    fun icon(c: Context): Int = when (get(c)) { TV -> R.drawable.ic_tv; MUSIC -> R.drawable.ms_music; else -> R.drawable.ms_play }
+    fun icon(c: Context): Int = when (get(c)) { TV -> R.drawable.ic_tv; else -> R.drawable.ms_play }
 
     /** How the current choice reads in Settings. */
     fun label(c: Context): String = when (val v = get(c)) {
-        TV -> tr("Live TV"); MUSIC -> tr("Music player"); LAST -> tr("Last streaming service watched")
+        TV -> tr("Live TV"); LAST -> tr("Last streaming service watched")
         else -> v.removePrefix(SITE)
     }
 
@@ -30,7 +30,6 @@ object SideButton {
         val v = get(c)
         when (v) {
             TV -> ui.showTv()
-            MUSIC -> ui.openMusic()
             LAST -> {
                 val e = WatchStore.all(c).firstOrNull()
                 val site = e?.let { w -> Sites.load(c).firstOrNull { it.name == w.platform } } ?: Sites.load(c).firstOrNull()
@@ -42,7 +41,7 @@ object SideButton {
 
     /** The choices, in Settings' order. */
     fun choices(c: Context): List<Pair<String, String>> =
-        (listOf(TV to tr("Live TV"), MUSIC to tr("Music player"), LAST to tr("Last streaming service watched")) +
+        (listOf(TV to tr("Live TV"), LAST to tr("Last streaming service watched")) +
             Sites.load(c).map { site(it.name) to it.name })
             .filter { (k, _) -> allowed(c, k) }
 }

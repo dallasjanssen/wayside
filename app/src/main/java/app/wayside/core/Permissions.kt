@@ -23,46 +23,35 @@ object Permissions {
         val id: String,
         val title: String,
         val why: String,
-        val families: Set<Family>,
         val runtime: Array<String> = emptyArray(),
         val minSdk: Int = 0,
         val settings: ((Context) -> Intent)? = null,
         val special: ((Context) -> Boolean)? = null,
-        val onCarOnly: Boolean = false,
-        val evOnly: Boolean = false,
     )
 
     const val REQ = 4800
     private const val ASKED = "perm_asked_"
-    private val ALL_FAMILIES = Family.entries.toSet()
 
     fun all(): List<Perm> = listOf(
         Perm("location", tr("Location"),
-            tr("Speed from GPS on cars that don't share it, and the local weather on the cockpits. Approximate is enough."),
-            ALL_FAMILIES, arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)),
-        Perm("car", tr("Car data"),
-            tr("Speed for the cockpits; battery or fuel and range for the cockpits and charging. Android Auto asks on the car screen."),
-            ALL_FAMILIES, arrayOf("com.google.android.gms.permission.CAR_SPEED"), onCarOnly = true),
+            tr("Night colours after dark where you drive, and websites you allow to use it. Approximate is enough."),
+            arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)),
         Perm("videos", tr("Phone videos"),
             tr("Plays the videos saved on this phone on the car screen, parked."),
-            setOf(Family.WATCH),
             arrayOf(if (Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_VIDEO else android.Manifest.permission.READ_EXTERNAL_STORAGE)),
-        Perm("music", tr("Song playing"),
-            tr("Shows the song your music app is playing, with its words. Android calls this notification access."),
-            setOf(Family.LISTEN),
+        Perm("music", tr("Navigation turns"),
+            tr("Shows your navigation app's next turn on the screen behind the steering wheel. Android calls this notification access."),
             settings = { Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
             special = { c -> app.wayside.NowPlaying.hasAccess(c) }),
         Perm("alarms", tr("Recordings on time"),
             tr("Starts Live TV recordings at the exact minute you set."),
-            setOf(Family.WATCH), minSdk = 31,
+            minSdk = 31,
             settings = { c -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + c.packageName)) },
             special = { c -> Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() }),
     )
 
-    /** The permissions that matter for what the user picked. Nothing picked = all of them. */
-    fun relevant(picked: Set<Family>): List<Perm> = all().filter { p ->
-        Build.VERSION.SDK_INT >= p.minSdk && (picked.isEmpty() || p.families.any { it in picked || it == Family.HOME })
-    }
+    /** The permissions this phone's Android version has. */
+    fun relevant(): List<Perm> = all().filter { Build.VERSION.SDK_INT >= it.minSdk }
 
     fun status(c: Context, p: Perm): Status {
         if (Build.VERSION.SDK_INT < p.minSdk) return Status.NOT_NEEDED
@@ -74,10 +63,9 @@ object Permissions {
 
     /**
      * Asks for one permission. A runtime one Android won't show again (refused twice) opens Wayside's App info instead,
-     * where the user can still allow it. Returns false when there is nothing to ask here (the car asks).
+     * where the user can still allow it.
      */
     fun ask(a: Activity, p: Perm): Boolean {
-        if (p.onCarOnly) return false
         val sp = a.getSharedPreferences("carhub", Context.MODE_PRIVATE)
         p.settings?.let { i -> return try { a.startActivity(i(a)); true } catch (_: Exception) { appInfo(a) } }
         val asked = sp.getBoolean(ASKED + p.id, false)
@@ -112,16 +100,7 @@ object Permissions {
     fun kinds() = listOf(
         Kind("tv_health", tr("IPTV playlists"), tr("When a playlist stops working or is about to expire")),
         Kind("updates", tr("New Wayside versions"), tr("When an update is out")),
-        Kind("pause", tr("Break timer"), tr("When the break you set is over")),
-        Kind("charging", tr("Charging"), tr("When the battery reaches your target (only if the car shares its battery level)")),
     )
     fun kindOn(c: Context, id: String) = c.getSharedPreferences("carhub", Context.MODE_PRIVATE).getBoolean("notify_$id", true)
     fun setKind(c: Context, id: String, on: Boolean) = c.getSharedPreferences("carhub", Context.MODE_PRIVATE).edit().putBoolean("notify_$id", on).apply()
-
-    // ---------- what the user picked in the welcome steps ----------
-
-    private const val PICKED = "experiences"
-    fun picked(c: Context): Set<Family> = c.getSharedPreferences("carhub", Context.MODE_PRIVATE).getStringSet(PICKED, null)
-        ?.mapNotNull { n -> Family.entries.firstOrNull { it.name == n } }?.toSet() ?: setOf(Family.LISTEN)
-    fun setPicked(c: Context, f: Set<Family>) = c.getSharedPreferences("carhub", Context.MODE_PRIVATE).edit().putStringSet(PICKED, f.map { it.name }.toSet()).apply()
 }

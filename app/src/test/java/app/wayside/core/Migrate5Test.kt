@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 class Migrate5Test {
     @Test fun newInstall() {
         val p = Migrate5.plan(emptyMap<String, Any>())
-        assertThat(p.keys.toList()).isEqualTo(listOf(CarKind.PREF, Migrate5.SCHEMA))
+        assertThat(p.keys.toList()).isEqualTo(listOf(Migrate5.SCHEMA))
         assertThat(p.keys).doesNotContain("welcome_done")
     }
 

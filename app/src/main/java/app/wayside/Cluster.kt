@@ -11,7 +11,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.media.MediaMetadata
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.StatusBarNotification
@@ -34,7 +33,7 @@ import java.util.Locale
 
 /**
  * Turn-by-turn from the navigation app running on the phone (Google Maps, Waze…), read from its ongoing
- * navigation notification (needs the same "notification access" as Spotify lyrics).
+ * navigation notification (needs the "notification access" Android asks for).
  */
 object NavInfo {
     private val APPS = setOf("com.google.android.apps.maps", "com.waze", "com.here.app.maps", "com.sygic.aura")
@@ -69,13 +68,6 @@ object NavInfo {
         val trip = app.wayside.core.NavText.parse(listOf(title, text) + extra)
         val icon = try { n.getLargeIcon()?.loadDrawable(c)?.let { toBitmap(it) } } catch (_: Exception) { null }
         current = Step(sbn.packageName, title, text, icon, trip)
-    }
-
-    /** A made-up trip, only for the guide pictures taken on the emulator (CarSelfTestActivity). */
-    internal fun clearDemo() { if (current?.pkg == "demo") current = null }
-    internal fun demo() {
-        current = Step("demo", "250 m", "Turn left", null,
-            app.wayside.core.NavText.Trip("250 m", "Turn left onto the main road", "18 min", "12 km", "19:30"))
     }
 
     private const val GEARHEAD = "com.google.android.projection.gearhead"
@@ -165,14 +157,13 @@ class ClusterScreen(carContext: CarContext) : Screen(carContext), SurfaceCallbac
     }
 
     /**
-     * Like a music app's card on the cluster: the app's name and the time on top, the next turn when a navigation
+     * A card on the cluster: the app's name and the time on top, the next turn when a navigation
      * app shows one, and what plays (cover, title, artist, progress) on a background taken from the cover.
      */
     private fun paint(cv: Canvas, w: Int, hgt: Int) {
         val r = area?.takeIf { it.width() > 0 && it.height() > 0 } ?: Rect(0, 0, w, hgt)
-        val mc = NowPlaying.musicController(carContext)
-        val md = mc?.metadata
-        val art = md?.let { it.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: it.getBitmap(MediaMetadata.METADATA_KEY_ART) }
+        val now = CarMedia.current?.takeIf { it.title.isNotBlank() } // Wayside's own sound
+        val art = if (now != null) CarMedia.currentArt else null
         if (art !== artKey) { artKey = art; artColor = art?.let { tone(it) } ?: 0xFF171A20.toInt() }
         // Background: the cover's colour fading to black.
         cv.drawColor(Color.BLACK)
@@ -204,15 +195,15 @@ class ClusterScreen(carContext: CarContext) : Screen(carContext), SurfaceCallbac
             y += box + pad
         }
 
-        if (md == null) {
+        if (now == null) {
             dim.textSize = u * 0.8f
             val msg = "♪"
             cv.drawText(msg, r.exactCenterX() - dim.measureText(msg) / 2, (y + r.bottom) / 2, dim)
             return
         }
         // Now playing: cover, title, artist, progress.
-        val title = md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
-        val artist = (md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)).orEmpty()
+        val title = now.title
+        val artist = now.subtitle
         val box = (r.bottom - pad - y).coerceAtMost(u * 4.2f)
         if (box < u) return
         val top = r.bottom - pad - box
@@ -229,12 +220,9 @@ class ClusterScreen(carContext: CarContext) : Screen(carContext), SurfaceCallbac
         dim.textSize = u * 0.75f
         cv.drawText(fit(artist, dim, maxW), x, top + u * 2.25f, dim)
         // Progress bar.
-        val dur = md.getLong(MediaMetadata.METADATA_KEY_DURATION)
-        val st = mc.playbackState
-        if (dur > 0 && st != null) {
-            var pos = st.position
-            if (st.state == android.media.session.PlaybackState.STATE_PLAYING && st.lastPositionUpdateTime > 0)
-                pos += ((android.os.SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
+        val dur = now.durationMs
+        if (dur > 0) {
+            val pos = now.positionMs
             val by = top + box - u * 0.35f
             val bh = u * 0.18f
             fill.color = 0x40FFFFFF; cv.drawRoundRect(RectF(x, by, x + maxW, by + bh), bh, bh, fill)

@@ -65,7 +65,7 @@ for c in "${cases[@]}"; do
 done
 # Pictures of the main screens, to look at.
 scenes=""
-[ "$PART" -eq 0 ] && for s in "home 1280 720 160" "home-full 1280 720 160" "home-full-escape 1920 1080 240" "home-full-short 800 400 180" "home-full-tall 702 711 160" "music 1280 720 160" "clock 1280 720 160"; do
+[ "$PART" -eq 0 ] && for s in "home 1280 720 160" "home-full 1280 720 160" "home-full-escape 1920 1080 240" "home-full-short 800 400 180" "home-full-tall 702 711 160"; do
   set -- $s; scene=${1%-escape}; scene=${scene%-short}; scene=${scene%-tall}
   run "scene-$1" --es name "$1" --es scene "$scene" --ei w "$2" --ei h "$3" --ei dpi "$4"; scenes="$scenes $1"
 done

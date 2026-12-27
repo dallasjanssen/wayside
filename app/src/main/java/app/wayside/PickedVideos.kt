@@ -41,9 +41,7 @@ object PickedVideos {
 
     fun remove(c: Context, uri: Uri) {
         save(c, all(c).filter { it.uri != uri })
-        // The screensaver may use the same file: leave its right to read it alone.
-        if (SaverLibrary.mine(c).none { it.uri == uri.toString() })
-            try { c.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+        try { c.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
     }
 
     /**

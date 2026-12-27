@@ -1,7 +1,6 @@
 package app.wayside
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import androidx.activity.OnBackPressedCallback
 import androidx.car.app.AppManager
 import androidx.car.app.CarAppService
@@ -19,12 +18,6 @@ import app.wayside.tv.TvRepo
 import androidx.car.app.Session
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
-import androidx.car.app.hardware.CarHardwareManager
-import androidx.car.app.hardware.common.CarValue
-import androidx.car.app.hardware.common.OnCarDataAvailableListener
-import androidx.car.app.hardware.info.EnergyLevel
-import androidx.car.app.hardware.info.Mileage
-import androidx.car.app.hardware.info.Speed
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.ItemList
@@ -32,7 +25,6 @@ import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.validation.HostValidator
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
@@ -74,16 +66,11 @@ class CarHubSession : Session() {
 
 class BrowserScreen(carContext: CarContext, private val simple: Boolean = false) : Screen(carContext), SurfaceCallback {
 
-    private var speedListener: OnCarDataAvailableListener<Speed>? = null
-    private var mileageListener: OnCarDataAvailableListener<Mileage>? = null
-    private var energyListener: OnCarDataAvailableListener<EnergyLevel>? = null
-
     init {
         CarController.claim(this)
         // Android Auto can drop the connection while the car screen is still being made: the call then throws
         // ("Accessed the car host after it became invalidated"); that session is already over, so nothing to do.
         try { carContext.getCarService(AppManager::class.java).setSurfaceCallback(this); CarLog.add(carContext, "car screen opened") } catch (e: Exception) { CarLog.error(carContext, "setSurfaceCallback", e) }
-        CarController.leaveApp = { carContext.finishCarApp() }
         CarController.openKeyboard = { try { screenManager.push(TypeScreen(carContext)) } catch (e: Exception) { CarLog.error(carContext, "open keyboard", e) } }
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { CarController.back() }
@@ -95,19 +82,14 @@ class BrowserScreen(carContext: CarContext, private val simple: Boolean = false)
         }
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) {
-                stopSpeed()
                 // A newer car screen may already have taken over (reconnected while Wayside was running):
                 // then its picture and buttons are left alone.
                 if (!CarController.isOwner(this@BrowserScreen)) return
-                CarController.leaveApp = null
                 CarController.openKeyboard = null
-                CarController.requestLocation = null
                 if (simple) CarController.onPhoneOpen = null
                 CarController.releaseBy(this@BrowserScreen)
             }
         })
-        startSpeedWithPermission()
-        CarController.requestLocation = { granted -> askLocation(granted) }
     }
 
     private var tipShown = false
@@ -178,113 +160,6 @@ class BrowserScreen(carContext: CarContext, private val simple: Boolean = false)
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) = CarController.onScale(focusX, focusY, scaleFactor)
     override fun onFling(velocityX: Float, velocityY: Float) = CarController.onFling(velocityX, velocityY)
 
-    // ---------- speed (to hide the picture while moving) ----------
-    private fun startSpeedWithPermission() {
-        val perm = "com.google.android.gms.permission.CAR_SPEED"
-        // For Spaceship mode's drive view: the car's odometer, and its fuel or battery level and range.
-        val extra = listOf("com.google.android.gms.permission.CAR_MILEAGE", "com.google.android.gms.permission.CAR_FUEL")
-        fun has(p: String) = ContextCompat.checkSelfPermission(carContext, p) == PackageManager.PERMISSION_GRANTED
-        if (has(perm) && extra.all(::has)) {
-            startSpeed(); startCarInfo()
-        } else {
-            try {
-                carContext.requestPermissions(listOf(perm) + extra) { granted, _ ->
-                    if (granted.contains(perm) || has(perm)) startSpeed() else CarController.setSpeed(null)
-                    startCarInfo()
-                }
-            } catch (e: Exception) {
-                if (has(perm)) startSpeed() else CarController.setSpeed(null)
-            }
-        }
-    }
-
-    /** Spaceship mode: GPS speed for cars that don't share theirs, and the local weather. Asked only when it opens. */
-    private fun askLocation(granted: () -> Unit) {
-        val perms = listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (perms.any { ContextCompat.checkSelfPermission(carContext, it) == PackageManager.PERMISSION_GRANTED }) { granted(); return }
-        try { carContext.requestPermissions(perms) { ok, _ -> if (ok.isNotEmpty()) granted() } } catch (_: Exception) {}
-    }
-
-    private fun startSpeed() {
-        try {
-            val info = carContext.getCarService(CarHardwareManager::class.java).carInfo
-            val l = OnCarDataAvailableListener<Speed> { s ->
-                val v = s.displaySpeedMetersPerSecond.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value
-                    ?: s.rawSpeedMetersPerSecond.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value
-                if (CarController.isOwner(this@BrowserScreen)) CarController.setSpeed(v)
-            }
-            info.addSpeedListener(ContextCompat.getMainExecutor(carContext), l)
-            speedListener = l
-        } catch (e: Exception) {
-            CarController.setSpeed(null)
-        }
-    }
-
-    /** Odometer and energy (fuel or battery) where the car shares them; silently nothing otherwise. */
-    private fun startCarInfo() {
-        val info = try { carContext.getCarService(CarHardwareManager::class.java).carInfo } catch (e: Exception) { return }
-        val ex = ContextCompat.getMainExecutor(carContext)
-        try {
-            val m = OnCarDataAvailableListener<Mileage> { d ->
-                d.odometerMeters.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value?.let { CarController.odometerMeters = it }
-            }
-            info.addMileageListener(ex, m); mileageListener = m
-        } catch (_: Exception) {}
-        try {
-            val e = OnCarDataAvailableListener<EnergyLevel> { d ->
-                (d.fuelPercent.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value
-                    ?: d.batteryPercent.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value)?.let { CarController.energyPercent = it }
-                d.rangeRemainingMeters.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value?.let { CarController.rangeMeters = it }
-                // 5.0 EV mode: the battery on its own, for the charging card (a plug-in hybrid also has fuel).
-                d.batteryPercent.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value?.let { Pause.battery(carContext, it) }
-            }
-            info.addEnergyLevelListener(ex, e); energyListener = e
-        } catch (_: Exception) {}
-        startEvStatus(info, ex)
-        // 5.0 EV mode: what the car runs on, only as a suggestion for the welcome steps (the user's answer always wins).
-        try {
-            info.fetchEnergyProfile(ex) { p ->
-                val types = p.fuelTypes.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value ?: return@fetchEnergyProfile
-                val electric = androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_ELECTRIC in types
-                val combustion = types.any { it != androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_ELECTRIC && it != androidx.car.app.hardware.info.EnergyProfile.FUEL_TYPE_UNKNOWN }
-                app.wayside.core.CarKind.suggest(electric, combustion)?.let { Prefs.sp(carContext).edit().putString(app.wayside.core.CarKind.HINT, it.id).apply() }
-            }
-        } catch (_: Exception) {}
-    }
-
-    private var evListener: OnCarDataAvailableListener<*>? = null
-
-    /** Charging cable in or not, where the car shares it (experimental in the Car App Library; silently nothing otherwise). */
-    @androidx.annotation.OptIn(androidx.car.app.annotations.ExperimentalCarApi::class)
-    private fun startEvStatus(info: androidx.car.app.hardware.info.CarInfo, ex: java.util.concurrent.Executor) {
-        try {
-            val l = OnCarDataAvailableListener<androidx.car.app.hardware.info.EvStatus> { d ->
-                Pause.plugged = d.evChargePortConnected.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value
-            }
-            info.addEvStatusListener(ex, l); evListener = l
-        } catch (_: Throwable) {}
-    }
-
-    @androidx.annotation.OptIn(androidx.car.app.annotations.ExperimentalCarApi::class)
-    @Suppress("UNCHECKED_CAST")
-    private fun stopEvStatus(info: androidx.car.app.hardware.info.CarInfo) {
-        val l = evListener as? OnCarDataAvailableListener<androidx.car.app.hardware.info.EvStatus> ?: return
-        try { info.removeEvStatusListener(l) } catch (_: Throwable) {}
-        evListener = null
-    }
-
-    private fun stopSpeed() {
-        try {
-            val info = carContext.getCarService(CarHardwareManager::class.java).carInfo
-            mileageListener?.let { info.removeMileageListener(it) }
-            energyListener?.let { info.removeEnergyLevelListener(it) }
-            stopEvStatus(info)
-        } catch (_: Exception) {}
-        mileageListener = null; energyListener = null
-        val l = speedListener ?: return
-        try { carContext.getCarService(CarHardwareManager::class.java).carInfo.removeSpeedListener(l) } catch (_: Exception) {}
-        speedListener = null
-    }
 }
 
 /** Android Auto keyboard: types into the field you tapped, or opens a web address / search. */
@@ -323,7 +198,7 @@ private fun Screen.simplePlay(kind: String, action: (CarUi) -> Unit) {
     try { screenManager.popToRoot() } catch (_: Exception) {}
 }
 
-/** The menu: your streaming services, Live TV, and Phone videos. Spaceship mode needs a touchscreen. */
+/** The menu: your streaming services, Live TV, and Phone videos. */
 class SimpleHomeScreen(carContext: CarContext) : Screen(carContext) {
     override fun onGetTemplate(): Template {
         val c = carContext

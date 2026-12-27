@@ -9,7 +9,7 @@ import android.os.Looper
 
 /**
  * The steering-wheel and car media buttons (play/pause, next, previous) for whatever plays on Wayside's car
- * screen: a web page's video, Live TV, an audiobook or a phone video.
+ * screen: a web page's video, Live TV, My media or a phone video.
  * Wayside only claims the buttons while something of its own is actually playing, so it never takes them
  * away from Spotify or the radio when it's idle.
  */
@@ -25,13 +25,15 @@ object CarMedia {
     private val poll = object : Runnable {
         override fun run() {
             val ui = CarController.ui
-            if (ui == null) {
-                if (!WaysideMediaService.running) { setState(NowInfo.NONE); return }
-                setState(Listen.nowInfo ?: NowInfo.NONE) // Android Auto's media list may still be playing your music
-            } else ui.nowInfo { setState(it) }
+            if (ui == null) { setState(NowInfo.NONE); return }
+            ui.nowInfo { setState(it) }
             handler.postDelayed(this, 2000)
         }
     }
+
+    /** What plays now and its picture, as last read for the media card (also drawn on the cluster). */
+    val current: NowInfo? get() = last
+    val currentArt: android.graphics.Bitmap? get() = art?.takeIf { last?.sameItem(artFor) == true }
 
     fun start(c: Context) {
         handler.removeCallbacks(poll)
@@ -42,16 +44,13 @@ object CarMedia {
     /** The session, also for [WaysideMediaService] (Android Auto's media card next to navigation). */
     fun token(c: Context): MediaSession.Token = ensure(c).sessionToken
 
-    private var app: Context? = null
-
     private fun ensure(c: Context): MediaSession {
-        app = c.applicationContext
         session?.let { return it }
         return MediaSession(c.applicationContext, "Wayside").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { carPausedAt = 0L; val u = CarController.ui; if (u != null) u.carKey(play = true) else Listen.setPlaying(true) }
-                override fun onPause() { carPaused(); val u = CarController.ui; if (u != null) u.carKey(play = false) else Listen.pause() }
-                override fun onStop() { carPaused(); val u = CarController.ui; if (u != null) u.carKey(play = false) else Listen.pause() }
+                override fun onPlay() { carPausedAt = 0L; CarController.ui?.carKey(play = true) }
+                override fun onPause() { carPaused(); CarController.ui?.carKey(play = false) }
+                override fun onStop() { carPaused(); CarController.ui?.carKey(play = false) }
                 // Some cars' mute button pauses on the first press but sends only a "mute" key on the second
                 // (feedback: Dacia Jogger). If the car paused the video, that second key plays it again.
                 override fun onMediaButtonEvent(i: android.content.Intent): Boolean {
@@ -65,13 +64,9 @@ object CarMedia {
                     }
                     return true
                 }
-                override fun onPlayFromMediaId(mediaId: String?, extras: android.os.Bundle?) {
-                    // A song picked in Android Auto's media list.
-                    val c = app
-                    if (c == null || !WaysideMediaService.playListen(c, mediaId)) onPlay()
-                }
-                override fun onSkipToNext() { val u = CarController.ui; if (u != null) u.carKey(skip = 1) else Listen.skip(true) }
-                override fun onSkipToPrevious() { val u = CarController.ui; if (u != null) u.carKey(skip = -1) else Listen.skip(false) }
+                override fun onPlayFromMediaId(mediaId: String?, extras: android.os.Bundle?) { onPlay() }
+                override fun onSkipToNext() { CarController.ui?.carKey(skip = 1) }
+                override fun onSkipToPrevious() { CarController.ui?.carKey(skip = -1) }
                 override fun onFastForward() { CarController.ui?.carKey(skip = 1) }
                 override fun onRewind() { CarController.ui?.carKey(skip = -1) }
             })
@@ -84,7 +79,6 @@ object CarMedia {
 
     fun stop() {
         handler.removeCallbacks(poll)
-        if (WaysideMediaService.running) handler.postDelayed(poll, 2000) // the media list goes on with your music
         // Kept (inactive) while the media service uses it, so Android Auto's media card keeps a valid session.
         session?.let { try { it.isActive = false; if (!WaysideMediaService.running) { it.release(); session = null } } catch (_: Exception) {} }
         lastPlaying = false; last = null; art = null; artFor = null

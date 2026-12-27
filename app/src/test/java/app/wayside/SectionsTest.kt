@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 class SectionsTest {
     @Test fun everythingOnByDefault() {
         val h = emptySet<String>()
-        listOf("b:tv", "b:music", "s:https://example.com", "a:com.example", "b:remoteplay", "x:sport", "x:continue").forEach {
+        listOf("b:tv", "b:videos", "s:https://example.com", "a:com.example", "b:remoteplay", "x:continue").forEach {
             assertThat(Tiles.on(h, it)).isTrue()
         }
     }
@@ -18,7 +18,7 @@ class SectionsTest {
     @Test fun builtInSectionIsItsTile() {
         val h = setOf("b:tv")
         assertThat(Tiles.on(h, "b:tv")).isFalse()
-        assertThat(Tiles.on(h, "b:music")).isTrue()
+        assertThat(Tiles.on(h, "b:media")).isTrue()
     }
 
     @Test fun streamingOffHidesEveryService() {
@@ -40,19 +40,13 @@ class SectionsTest {
         assertThat(Tiles.sectionOf("a:com.example")).isEqualTo("x:phone")
         assertThat(Tiles.sectionOf("b:remoteplay")).isEqualTo("x:phone")
         assertThat(Tiles.sectionOf("b:tv")).isEqualTo("b:tv")
-        assertThat(Tiles.sectionOf("x:sport")).isEqualTo("x:sport")
+        assertThat(Tiles.sectionOf("x:phone")).isEqualTo("x:phone")
     }
 
     @Test fun everyTileSectionIsListed() {
         val keys = Tiles.SECTIONS.map { it.key }.toSet()
-        listOf("b:tv", "b:music", "b:books", "b:remoteplay", "b:saver", "b:videos", "b:spaceship", "b:media", "s:x", "a:y")
+        listOf("b:tv", "b:remoteplay", "b:videos", "b:media", "s:x", "a:y")
             .forEach { assertThat(keys.contains(Tiles.sectionOf(it))).isTrue() }
-    }
-
-    @Test fun onlyTheExtrasStartTurnedOff() {
-        val keys = Tiles.SECTIONS.map { it.key }.toSet()
-        Tiles.OFF_AT_FIRST.forEach { assertThat(keys.contains(it)).isTrue() }
-        listOf("b:tv", "b:media", "x:streaming", "x:continue", "b:videos", "b:music", "b:books", "x:phone").forEach { assertThat(Tiles.on(Tiles.OFF_AT_FIRST, it)).isTrue() }
     }
 
     @Test fun everySectionHasAUniqueKey() {

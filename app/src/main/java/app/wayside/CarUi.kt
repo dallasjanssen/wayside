@@ -20,12 +20,8 @@ import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
 import java.net.URLEncoder
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
-/** Everything drawn on the car screen: home (match card, continue watching, apps), the browser, and the music screen. */
+/** Everything drawn on the car screen: home (continue watching, apps), the browser and the players. */
 @SuppressLint("ViewConstructor")
 class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayout(ctx) {
 
@@ -35,29 +31,14 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private val tv = app.wayside.tv.TvView(ctx) { url, desk -> open(url, desk) }.apply { visibility = GONE }
     private val home = ScrollView(ctx)
     /** Calm moving background behind the home screen (switch on the phone: Car screen → Moving background). */
-    private val ambient = AmbientView(ctx) { home.visibility == VISIBLE && cover.visibility != VISIBLE && AmbientView.isOn(context) }
+    private val ambient = AmbientView(ctx) { home.visibility == VISIBLE && AmbientView.isOn(context) }
     private val homeContent = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     // Declared before the init block that registers it (Kotlin sets properties in order).
     private val watchListener: () -> Unit = { if (home.visibility == VISIBLE) rebuildHome() }
     private val fullscreen = FrameLayout(ctx).apply { setBackgroundColor(Color.BLACK); visibility = GONE }
-    /** 5.0: the calm clock screen. */
-    private val clockDrive = ClockDriveView(ctx, now = { nowLine(it) }, playPause = { homePlayPause() }, skip = { homeSkip(it) }).apply { visibility = GONE }
-    private val modeSwitches = ArrayList<LinearLayout>()
-    /** The Home Assistant button's state. Declared before the driving screen below, which draws the button while being built. */
+    /** The Home Assistant button's state, and where it sits on the home's header. */
     private var garage = GarageButton.State.READY
-    /** The Home · Music · Cockpit · Clock buttons (the lit one is what's on screen). */
-    private var coverSwitch: View? = null
-    private var coverTopClock: View? = null
-    private var musicRowBox: View? = null
-    private val musicRow = LinearLayout(ctx).apply { gravity = Gravity.CENTER }
-    /** The music player on the driving screen (created before the screen that holds it). */
-    private val driveMusic = DriveMusicView(ctx, this)
-    /** The driving screen's "Drive view" button (set while the cover below is built, so declared first). */
-    /** The same three buttons over the cockpit's drive view, to go back to the music bar or the clock. */
-    private val shipSwitch: LinearLayout by lazy { modeSwitch().apply { visibility = GONE } }
-    /** And on the home's header, next to the clock. */
-    private val homeSwitch: LinearLayout by lazy { modeSwitch() }
-    private val cover = buildDrivingCover()
+    private var garageBox: FrameLayout? = null
     /**
      * Thin bar above web pages. Android Auto always draws its own round button at the top right (the
      * template requires one); the bar keeps it from covering the page's own buttons, like YouTube's search.
@@ -81,47 +62,19 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             postDelayed(this, 3000)
         }
     }
-    private val saver = ScreensaverView(ctx) { showHome() }.apply { visibility = GONE }
-    private val pause = PauseView(ctx).apply { visibility = GONE }
     private val mirror = FrameLayout(ctx).apply { setBackgroundColor(Color.BLACK); visibility = GONE }
     private val mirrorHint = TextView(ctx)
-    private val books = BooksView(ctx).apply { visibility = GONE }
-    private val tunes = MusicView(ctx).apply { visibility = GONE }
     private val videos = VideosView(ctx).apply { visibility = GONE }
     private val media = MediaView(ctx).apply { visibility = GONE }
-    private val ship = SpaceshipView(ctx).apply { visibility = GONE }
-    /** 5.0 MultiView: Wayside's own panel beside the main area (what's playing, clock and break, charging). */
-    /** What is playing, as one line (title, artist or show, playing) for the side panel and the clock screen. */
-    private fun nowLine(cb: (String, String, Boolean) -> Unit) = soundSource { own, ext ->
-        when {
-            own != null -> cb(own.title, own.subtitle, own.playing)
-            ext != null -> cb(ext.metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
-                ext.metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
-                ext.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING)
-            else -> cb("", "", false)
-        }
-    }
-    private val dock = SideDock(ctx,
-        now = { nowLine(it) },
-        playPause = { homePlayPause() }, skip = { homeSkip(it) },
-        onRatio = { val sp = Prefs.sp(context); sp.edit().putInt("split_ratio", app.wayside.core.Split.nextRatio(sp.getInt("split_ratio", 70))).apply(); applySplit() },
-        onClose = { setSplit(false) }).apply { visibility = GONE }
-    private var splitBtn: View? = null
-    private val expanded = HashSet<String>()
     private lateinit var sidebar: View
 
     private var fsCallback: WebChromeClient.CustomViewCallback? = null
     private var desktop = false
     private var lastWidth = 0
-    /** Too narrow to put the four mode buttons next to Wayside's name and the clock in the home's header. */
-    private val narrowHome: Boolean get() = width > 0 && (width - paddingLeft - paddingRight) / resources.displayMetrics.density - SIDEBAR_DP < (if (GarageButton.isSet(context)) 900 else 760)
 
     init {
         setBackgroundColor(BG)
         clipToPadding = false // a full-screen video may reach under thin bands of Android Auto's buttons (refreshVideoArea)
-        // 5.0: when something outside this screen takes the sound (the radio from Android Auto's media list), the car
-        // screen's own players pause, as they do when the radio starts here.
-        app.wayside.core.Playback.register("car") { post { web.evaluateJavascript(Js.PAUSE_ALL, null); books.pause(); videos.pause(); media.pause() } }
         setupWeb(web)
         home.setBackgroundColor(BG)
         home.addView(homeContent, FrameLayout.LayoutParams(MATCH, WRAP))
@@ -162,25 +115,12 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         addView(fullscreen, content())
         buildMirror()
         addView(mirror, content())
-        addView(saver, content()) // tap anywhere to leave
-        addView(pause, content())
-        addView(books, content())
-        addView(tunes, content())
         addView(videos, content())
         addView(media, content())
-        addView(ship, content())
-        addView(dock, FrameLayout.LayoutParams(0, MATCH, Gravity.END))
-        addView(shipSwitch, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).apply { topMargin = dp(10); marginEnd = dp(MODE_SWITCH_END_DP) })
-        dock.onTitle = {
-            val sp = Prefs.sp(context); val ch = Pause.kind(context).charging
-            val next = app.wayside.core.Split.nextPanel(app.wayside.core.Split.valid(sp.getString("split_panel", null), ch), ch)
-            sp.edit().putString("split_panel", next).apply(); dock.setPanel(next)
-        }
         sidebar = buildSidebar()
         addView(sidebar, FrameLayout.LayoutParams(dp(SIDEBAR_DP), MATCH, Gravity.START))
         // A playing channel fills the whole car screen: the sidebar steps aside (issue #11).
         tv.onPlayerMode = { m -> tvFull(m == 2 && tv.visibility == VISIBLE) }
-        addView(cover, FrameLayout.LayoutParams(MATCH, MATCH))
 
         WatchStore.onChange = watchListener
     }
@@ -237,18 +177,13 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         }
     }
 
-    /** The cockpit (Spaceship mode or the drive view) is what's on the car screen. */
-    val cockpitOnScreen: Boolean get() = ship.visibility == VISIBLE
-    /** The cockpit's trip in km, for the team radio. */
-    val cockpitTripKm: Double get() = ship.tripKm
-
     // ---------- night mode (see Night) ----------
 
     private var night: Boolean? = null
 
     /**
-     * After dark: Wayside's own screens (home, sidebar, driving screen, books, lyrics) get darker, softer colours,
-     * so they don't glare. Videos, Live TV and websites keep their picture; the cockpit has its own night colours.
+     * After dark: Wayside's own screens (home, sidebar) get darker, softer colours, so they don't glare.
+     * Videos, Live TV and websites keep their picture.
      */
     fun setNight(on: Boolean) {
         if (night == on) return
@@ -259,10 +194,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
                 postConcat(android.graphics.ColorMatrix().apply { setScale(0.68f, 0.66f, 0.62f, 1f) }) // dimmer, a touch warmer
             })
         } else null
-        listOf(home, sidebar, webBar, cover, books, tunes, ambient).forEach { v ->
+        listOf(home, sidebar, webBar, ambient).forEach { v ->
             v.setLayerType(if (on) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE, paint)
         }
-        ship.setNight(on)
         if (home.visibility == VISIBLE) rebuildHome() // the home screen's day or night look
     }
 
@@ -271,14 +205,12 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         exitFullscreen()
         WebViews.dispose(web)
         removeCallbacks(signInWatch)
-        app.wayside.core.Playback.unregister("car")
-        books.destroy(); tunes.release(); ship.destroy(); pause.stop(); dock.stop(); clockDrive.setActive(false)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w != lastWidth) { lastWidth = w; post { rebuildHome() } }
-        post { applySplit(); applyPageZoom() }
+        post { applyPageZoom() }
     }
 
     // ---------- knob navigation (see CarFocus) ----------
@@ -286,13 +218,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     val sidebarView: View get() = sidebar
     /** Wayside's home screen (the emulator's screen-size test checks its tiles). */
     val homeView: View get() = home
-    /** The sidebar is hidden under the music/clock screen. */
-    val sidebarUsable: Boolean get() = cover.visibility != VISIBLE && sidebar.visibility == VISIBLE
+    val sidebarUsable: Boolean get() = sidebar.visibility == VISIBLE
     /** The panel on top of everything, or null when the web page is what's showing. */
-    fun focusPanel(): View? {
-        if (cover.visibility == VISIBLE) return cover
-        return listOf(ship, media, videos, books, tunes, saver, pause, mirror, fullscreen, tv, home).firstOrNull { it.visibility == VISIBLE }
-    }
+    fun focusPanel(): View? = listOf(media, videos, mirror, fullscreen, tv, home).firstOrNull { it.visibility == VISIBLE }
     /** The page is open as the computer version of the site. */
     val webDesktop: Boolean get() = desktop
     /** True when the web page is what's on screen (the highlight then moves inside the page). */
@@ -304,13 +232,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         if (sectionOff("x:streaming") && Sites.forUrl(context, url) != null) { showHome(); return } // Streaming turned off in Sections
         lastOwn = null // something new takes over the players
         exitFullscreen()
-        hideSaver(); hidePause()
         hideMirror()
-        hideBooks(pause = true)
-        hideTunes(pause = true)
         hideVideos()
         hideMedia()
-        hideShip()
         hideTv()
         desktop = Sites.desktopFor(url, desktopMode)
         webBarTitle.text = Sites.forUrl(context, url)?.name ?: Site.baseHost(url)
@@ -326,13 +250,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         if (sectionOff("b:tv")) { showHome(); return } // turned off in Sections
         lastOwn = null // something new takes over the players
         exitFullscreen()
-        hideSaver(); hidePause()
         hideMirror()
-        hideBooks(pause = true)
-        hideTunes(pause = true)
         hideVideos()
         hideMedia()
-        hideShip()
         web.evaluateJavascript(Js.PAUSE_ALL, null)
         home.visibility = GONE
         ambient.visibility = GONE
@@ -353,12 +273,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             key == "b:tv" -> showTv()
             key.startsWith("s:") -> open(Sites.load(c).firstOrNull { it.url == key.removePrefix("s:") } ?: return tr("Not found"))
             key == "b:media" -> showMedia()
-            key == "b:spaceship" -> showShip()
-            key == "b:saver" -> showSaver()
-            key == "b:pause" -> showPause()
-            key == "b:books" -> showBooks()
             key == "b:web" -> open("https://www.google.com", false)
-            key == "b:music" -> showTunes()
             key == "b:videos" -> showVideos()
             key == "b:remoteplay" -> showMirror()
             key.startsWith("a:") -> showMirror(key.removePrefix("a:"))
@@ -373,29 +288,17 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         open(url, desktop); return null
     }
 
-    /** The phone's "Next cockpit look": opens the cockpit if needed, then moves to the next look. */
-    fun cockpitNextLook() {
-        if (ship.visibility != VISIBLE) showShip()
-        ship.nextLook()
-    }
-
     fun showHome() {
         webFill(false)
-        closeMusic()
         exitFullscreen()
         hideMirror()
-        hideSaver(); hidePause()
-        hideBooks(pause = false) // the reading carries on, like a radio
-        hideTunes(pause = false)
         hideVideos()
         hideMedia()
-        hideShip()
         hideTv() // no Live TV running unseen behind the home screen
         rebuildHome()
         home.visibility = VISIBLE // the page keeps playing underneath
         syncAmbient()
         updateHomeNow()
-        if (musicOpen || clockOpen) { musicOpen = false; clockOpen = false; setCover(false) }
     }
 
     /** The moving background shows only together with the home screen (it would cover web pages otherwise). */
@@ -441,13 +344,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     fun back() {
         if (webFull) { webFill(false); return }
-        if (closeMusic()) return
-        if (books.visibility == VISIBLE) { if (!books.back()) showHome(); return }
-        if (tunes.visibility == VISIBLE) { if (!tunes.back()) showHome(); return }
         if (videos.visibility == VISIBLE) { if (!videos.back()) showHome(); return }
         if (media.visibility == VISIBLE) { if (!media.back()) showHome(); return }
-        if (ship.visibility == VISIBLE) { showHome(); return }
-        if (mirror.visibility == VISIBLE || saver.visibility == VISIBLE || pause.visibility == VISIBLE) { showHome(); return }
+        if (mirror.visibility == VISIBLE) { showHome(); return }
         if (tv.visibility == VISIBLE) { if (!tv.back()) showHome(); return }
         when {
             fullscreen.visibility == VISIBLE -> { fsCallback?.onCustomViewHidden(); hideFullscreen() }
@@ -472,14 +371,14 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     /** Back from the car's controls. Returns false when there's nothing to go back to (so the app can close). */
     fun handleBack(): Boolean {
-        if (mirror.visibility == VISIBLE || saver.visibility == VISIBLE || pause.visibility == VISIBLE || books.visibility == VISIBLE || tunes.visibility == VISIBLE || videos.visibility == VISIBLE || media.visibility == VISIBLE || ship.visibility == VISIBLE || tv.visibility == VISIBLE) { back(); return true }
+        if (mirror.visibility == VISIBLE || videos.visibility == VISIBLE || media.visibility == VISIBLE || tv.visibility == VISIBLE) { back(); return true }
         if (fullscreen.visibility != VISIBLE && home.visibility == VISIBLE && web.url == null) return false
         if (fullscreen.visibility != VISIBLE && home.visibility == VISIBLE) return false
         back()
         return true
     }
 
-    /** The second side button: Live TV, the music player, a streaming service or the last one watched (Settings). */
+    /** The second side button: Live TV, a streaming service or the last one watched (Settings). */
     private var sideTwo: ImageView? = null
     fun refreshSideButton() { sideTwo?.setImageResource(SideButton.icon(context)) }
 
@@ -514,42 +413,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         add(icon(R.drawable.ic_keyboard) { CarController.openKeyboard?.invoke() })
         add(icon(R.drawable.ic_fill) { toggleFill() }.apply { setOnLongClickListener { moveFill(); true } })
         add(icon(R.drawable.ic_reload) { if (home.visibility != VISIBLE) web.reload() })
-        splitBtn = icon(R.drawable.ic_split) { setSplit(!Prefs.sp(context).getBoolean("split_on", false)) }.apply {
-            contentDescription = tr("Side panel"); visibility = GONE
-        }
-        add(splitBtn!!)
-    }
-
-    // ---- 5.0 MultiView: a Wayside panel beside the main area, on wide screens only (core.Split) ----
-
-    private fun setSplit(on: Boolean) {
-        Prefs.sp(context).edit().putBoolean("split_on", on).apply()
-        applySplit()
-    }
-
-    /**
-     * Sizes the side panel and moves the main area's right edge. Hidden while something fills the whole screen
-     * (a full-screen video, Live TV playing, the phone's screen, the screensaver); called again when those end.
-     */
-    fun applySplit() {
-        val d = resources.displayMetrics.density
-        val contentW = width - paddingLeft - paddingRight - dp(SIDEBAR_DP)
-        val fits = app.wayside.core.Split.fits(width, height, contentW, d)
-        splitBtn?.visibility = if (fits) VISIBLE else GONE
-        val sp = Prefs.sp(context)
-        val ratio = sp.getInt("split_ratio", 70)
-        val full = fullscreen.visibility == VISIBLE || webFull || tvIsFull || mirror.visibility == VISIBLE || saver.visibility == VISIBLE
-        val side = if (fits && !full && (sceneSplit ?: sp.getBoolean("split_on", false))) app.wayside.core.Split.sideWidth(contentW, ratio, d) ?: 0 else 0
-        val views = mutableListOf<View>(webBar, ambient, home, pause, books, tunes, videos, media, ship)
-        if (!webFull) views += web
-        if (!tvIsFull) views += tv
-        for (v in views) (v.layoutParams as? FrameLayout.LayoutParams)?.let { if (it.rightMargin != side) { it.rightMargin = side; v.layoutParams = it } }
-        (dock.layoutParams as? FrameLayout.LayoutParams)?.let { if (it.width != side.coerceAtLeast(1)) { it.width = side.coerceAtLeast(1); dock.layoutParams = it } }
-        if (side > 0) {
-            dock.setRatio(ratio)
-            dock.setPanel(app.wayside.core.Split.valid(sp.getString("split_panel", null), Pause.kind(context).charging))
-            dock.visibility = VISIBLE; dock.start()
-        } else { dock.visibility = GONE; dock.stop() }
     }
 
     /**
@@ -594,7 +457,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     private fun webFill(on: Boolean) {
-        post { applySplit() }
         if (on == webFull) return
         webFull = on
         applyPageZoom()
@@ -610,7 +472,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     /**
      * 5.0: a full-screen video (the site's own, Wayside's fill, Live TV) uses the whole car screen on big screens: it
-     * goes under thin bands of Android Auto's buttons, but never under its rail, a side panel or the user's margins
+     * goes under thin bands of Android Auto's buttons, but never under its rail or the user's margins
      * (core.VideoArea). Called when a video goes full screen and when Android Auto changes what it covers.
      */
     fun refreshVideoArea() {
@@ -677,7 +539,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     /** Where a car swipe should start on the current screen, or null for "where the last tap was". */
     fun scrollTarget(lastX: Float, lastY: Float): android.graphics.PointF? {
-        // Books: the middle (the book's page). Elsewhere (home, web pages, Live TV): where you last tapped, so
+        // Phone videos and My media: the middle. Elsewhere (home, web pages, Live TV): where you last tapped, so
         // rows that scroll sideways still work, unless that was the sidebar, whose buttons don't scroll.
         // Where the sidebar really is: Settings › Car screen margins and Android Auto's own panels move everything
         // (padding on this view). Using a fixed 0..76 dp here sent swipes that began after a tap on the sidebar to the
@@ -685,13 +547,11 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         val sideR = paddingLeft + if (sidebar.visibility == VISIBLE) sidebar.width else 0
         val centre = android.graphics.PointF((sideR + width - paddingRight) / 2f, (paddingTop + height - paddingBottom) / 2f)
         if (fullscreen.visibility == VISIBLE) return null
-        if (books.visibility == VISIBLE || tunes.visibility == VISIBLE || videos.visibility == VISIBLE || media.visibility == VISIBLE) return centre
+        if (videos.visibility == VISIBLE || media.visibility == VISIBLE) return centre
         return if (lastX < sideR) centre else null
     }
 
     fun typeText(text: String) {
-        if (books.visibility == VISIBLE) { books.search(text); return }
-        if (tunes.visibility == VISIBLE) { tunes.search(text); return }
         if (tv.visibility == VISIBLE) { tv.search(text.trim()); return }
         if (videos.visibility == VISIBLE) { videos.search(text); return }
         if (home.visibility == VISIBLE || web.url == null) { openTyped(text); return }
@@ -719,7 +579,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     // A site's own full screen (YouTube's ⛶ button…) really fills the car screen: the sidebar steps aside and
     // a small faint button in the corner brings it back (the car's back button does too).
     private fun showFullscreen(view: View, cb: WebChromeClient.CustomViewCallback) {
-        post { applySplit() }
         fullscreen.removeAllViews()
         fullscreen.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
         fullscreen.addView(TextView(context).apply {
@@ -747,7 +606,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     // own close button and the car's back button stop it, and the sidebar comes back.
     private var tvIsFull = false
     private fun tvFull(on: Boolean) {
-        post { applySplit() }
         if (on == tvIsFull) return
         tvIsFull = on
         (tv.layoutParams as? FrameLayout.LayoutParams)?.let { it.leftMargin = if (on) 0 else dp(SIDEBAR_DP); it.topMargin = 0; it.rightMargin = 0; it.bottomMargin = 0; tv.layoutParams = it }
@@ -756,7 +614,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     private fun hideFullscreen() {
-        post { applySplit() }
         fullscreen.removeAllViews()
         fullscreen.visibility = GONE
         (fullscreen.layoutParams as? FrameLayout.LayoutParams)?.let { it.leftMargin = dp(SIDEBAR_DP); it.topMargin = 0; it.rightMargin = 0; it.bottomMargin = 0; fullscreen.layoutParams = it }
@@ -764,43 +621,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         fsCallback = null
     }
 
-    // ---------- the music and clock screens ----------
-
-    /**
-     * The music and clock screens, opened from the buttons at the top or from the home's music card.
-     * Top: the clock. Middle: a music player for what plays (Wayside's own sound, or
-     * Spotify, YouTube Music, Amazon Music, Tidal, Deezer…): picture, progress, buttons, playlists.
-     * Bottom: your music apps.
-     */
-    private fun buildDrivingCover(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setBackgroundColor(Color.BLACK)
-        isClickable = true // swallow taps so the page underneath can't be used
-        visibility = GONE
-        setPadding(dp(20), dp(10), dp(20), dp(10))
-
-        addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(TextClock(context).apply {
-                coverTopClock = this
-                format24Hour = "HH:mm"; format12Hour = "h:mm"
-                textSize = 26f; setTextColor(Color.WHITE)
-            })
-            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-            // Music · Cockpit · Clock, kept clear of the top-right corner, where Android Auto puts its own home button.
-            addView(modeSwitch().also { coverSwitch = it }, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(MODE_SWITCH_END_DP) })
-        })
-        addView(FrameLayout(context).apply {
-            addView(driveMusic, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(clockDrive, FrameLayout.LayoutParams(MATCH, MATCH))
-        }, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(8); bottomMargin = dp(8) })
-        addView(HorizontalScrollView(context).apply { musicRowBox = this; isHorizontalScrollBarEnabled = false; addView(musicRow) }, LinearLayout.LayoutParams(MATCH, WRAP))
-    }
-
     // ---- Pictures for the guides (CarSelfTestActivity, emulator only): a screen set up without touching settings ----
-    private var sceneSplit: Boolean? = null
-
-    /** "home", "music", "clock", "clock-nav", "split": sets this car screen up for a picture; nothing is saved. */
+    /** "home" or "home-full": sets this car screen up for a picture; nothing is saved. */
     internal fun testScene(scene: String) {
         when (scene) {
             // Emulator only (CarSelfTestActivity checks): a home with something in it.
@@ -812,59 +634,25 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
                 WatchStore.report(context, "https://www.netflix.com/watch/1", "A series with a rather long name", "", "https://example.com/none.jpg", 2000, 2600)
                 refreshGarage(); showHome()
             }
-            "music" -> openMusic()
-            "clock" -> openClock()
-            "clock-nav" -> { NavInfo.demo(); openClock() }
-            "split" -> { sceneSplit = true; showHome(); applySplit() }
             else -> showHome()
         }
-        refreshModeSwitches()
     }
 
-    /** Three buttons: the music bar, the cockpit's drive view, the calm clock. The chosen one is filled. */
-    private fun modeSwitch(): LinearLayout = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        background = rounded(0xFF20242C.toInt(), dp(18).toFloat())
-        setPadding(dp(3), dp(3), dp(3), dp(3))
-        modeSwitches += this
-        refreshModeSwitch(this)
-    }
-
-    /** What the car screen shows now, for the lit button (not the remembered choice: parked, Home can be up). */
-    @Suppress("USELESS_CAST", "SENSELESS_COMPARISON")
-    private fun shownMode(): String {
-        val sh = ship as View?; val cv = cover as View? // null while the screen is still being built
-        return when {
-            sh?.visibility == VISIBLE -> "cockpit"
-            cv?.visibility == VISIBLE -> if (clockDrive.visibility == VISIBLE) "clock" else "music"
-            else -> "home"
-        }
-    }
-
-    private fun refreshModeSwitch(box: LinearLayout) {
-        box.removeAllViews()
-        val cur = shownMode()
-        // A narrow screen (the box marked "wide" = its own full row): the buttons share the row and get smaller.
-        val fill = box.tag == "row"
-        for (m in app.wayside.core.DriveModes.modes(!sectionOff("b:spaceship"))) box.addView(TextView(context).apply {
-            text = when (m) { "home" -> tr("Home"); "cockpit" -> tr("Cockpit"); "clock" -> tr("Clock"); else -> tr("Music") }
-            textSize = if (fill) 14f else 15f; setTextColor(if (m == cur) 0xFF0D0F13.toInt() else Color.WHITE); gravity = Gravity.CENTER; maxLines = 1
-            setPadding(dp(if (fill) 6 else 16), dp(7), dp(if (fill) 6 else 16), dp(7))
-            background = if (m == cur) rounded(0xFFF3F4F6.toInt(), dp(15).toFloat()) else null
-            setOnClickListener { setDriveMode(m) }
-        }, if (fill) LinearLayout.LayoutParams(0, WRAP, 1f) else LinearLayout.LayoutParams(WRAP, WRAP))
-        if (GarageButton.isSet(context)) box.addView(garageView(fill), (if (fill) LinearLayout.LayoutParams(0, WRAP, 1.2f) else LinearLayout.LayoutParams(WRAP, WRAP)).apply { leftMargin = dp(6) })
-    }
-
-    // ---------- the Home Assistant button (GarageButton): beside the mode buttons, so it's on the home and while driving ----------
+    // ---------- the Home Assistant button (GarageButton): on the home's header ----------
 
     private val garageReset = Runnable { setGarage(GarageButton.State.READY) }
 
     private fun setGarage(s: GarageButton.State, backAfterMs: Long = 0) {
         removeCallbacks(garageReset)
         garage = s
-        refreshModeSwitches()
+        refreshGarageBox()
         if (backAfterMs > 0) postDelayed(garageReset, backAfterMs)
+    }
+
+    private fun refreshGarageBox() {
+        val box = garageBox ?: return
+        box.removeAllViews()
+        if (GarageButton.isSet(context)) box.addView(garageView())
     }
 
     private fun tapGarage() {
@@ -880,7 +668,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     /** The button was added, changed or removed on the phone. */
     fun refreshGarage() { setGarage(GarageButton.State.READY); if (home.visibility == VISIBLE) rebuildHome() }
 
-    private fun garageView(fill: Boolean): View = TextView(context).apply {
+    private fun garageView(): View = TextView(context).apply {
         val s = garage
         text = when (s) {
             GarageButton.State.ARMED -> "Tap again"; GarageButton.State.SENDING -> "Sending"
@@ -888,126 +676,40 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         }
         val bg = when (s) { GarageButton.State.ARMED -> 0xFFF6A723.toInt(); GarageButton.State.SENT -> 0xFF3DD68C.toInt(); GarageButton.State.FAILED -> 0xFFFF5252.toInt(); else -> 0xFF2B3039.toInt() }
         val ink = if (s == GarageButton.State.READY || s == GarageButton.State.SENDING) Color.WHITE else 0xFF0D0F13.toInt()
-        textSize = if (fill) 14f else 15f; setTextColor(ink); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        textSize = 15f; setTextColor(ink); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(220)
         setTypeface(typeface, Typeface.BOLD)
-        if (!fill) {
-            val ic = context.getDrawable(R.drawable.ic_garage)?.mutate()?.apply { setTint(ink); setBounds(0, 0, dp(18), dp(18)) }
-            setCompoundDrawables(ic, null, null, null); compoundDrawablePadding = dp(8)
-        }
-        setPadding(dp(if (fill) 6 else 14), dp(7), dp(if (fill) 6 else 14), dp(7))
+        val ic = context.getDrawable(R.drawable.ic_garage)?.mutate()?.apply { setTint(ink); setBounds(0, 0, dp(18), dp(18)) }
+        setCompoundDrawables(ic, null, null, null); compoundDrawablePadding = dp(8)
+        setPadding(dp(14), dp(10), dp(14), dp(10))
         background = rounded(bg, dp(15).toFloat())
         contentDescription = GarageButton.name(context)
         setOnClickListener { tapGarage() }
     }
 
-    private fun refreshModeSwitches() = modeSwitches.forEach { refreshModeSwitch(it) }
-
-    /**
-     * Home · Music · Cockpit · Clock: switches the car screen to that page.
-     */
-    /** Home · Music · Cockpit · Clock: opens that screen. */
-    private fun setDriveMode(m: String) {
-        Prefs.sp(context).edit().putString(app.wayside.core.DriveModes.PREF, m).apply()
-        refreshModeSwitches()
-        when (m) {
-            "cockpit" -> { musicOpen = false; clockOpen = false; showShip() }
-            "home" -> showHome()
-            "music" -> openMusic()
-            "clock" -> openClock()
-        }
-    }
-
-    /** The calm clock screen. */
-    private var clockOpen = false
-
-    /** Shows or hides the music/clock screen, and lets its player follow the music only while it's up. */
-    private fun setCover(on: Boolean) {
-        cover.visibility = if (on) VISIBLE else GONE
-        val calm = on && clockOpen
-        driveMusic.setActive(on && !calm)
-        driveMusic.visibility = if (calm) INVISIBLE else VISIBLE
-        clockDrive.visibility = if (calm) VISIBLE else GONE
-        clockDrive.setActive(calm)
-        coverTopClock?.visibility = if (calm) INVISIBLE else VISIBLE
-        musicRowBox?.visibility = if (calm) GONE else VISIBLE
-        shipSwitch.visibility = if (ship.visibility == VISIBLE) VISIBLE else GONE
-        refreshModeSwitches()
-        // Opened from the home's music card, it leaves the side buttons free (Home, Back…).
-        (cover.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            val left = if (musicOpen || clockOpen) dp(SIDEBAR_DP) else 0
-            if (lp.leftMargin != left) { lp.leftMargin = left; cover.layoutParams = lp }
-        }
-    }
-
-    /** The big music player opened from the home's music card or the side button. */
-    private var musicOpen = false
-    fun openMusic() {
-        if (ship.visibility == VISIBLE) hideShip()
-        clockOpen = false
-        musicOpen = true; fillMusicRow(); setCover(true)
-    }
-    private fun openClock() {
-        if (ship.visibility == VISIBLE) hideShip()
-        musicOpen = false
-        clockOpen = true; fillMusicRow(); setCover(true)
-    }
-    private fun closeMusic(): Boolean {
-        if (!musicOpen && !clockOpen) return false
-        musicOpen = false; clockOpen = false; setCover(false); return true
-    }
-
-    /** A compact button per installed music app (its own icon and name): tap to play it here. */
-    private fun fillMusicRow() {
-        musicRow.removeAllViews()
-        MusicApps.installed(context).forEach { a ->
-            musicRow.addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                background = rounded(0xFF171A20.toInt(), dp(14).toFloat())
-                setPadding(dp(10), dp(8), dp(16), dp(8))
-                addView(ImageView(context).apply { setImageDrawable(a.icon) }, LinearLayout.LayoutParams(dp(36), dp(36)))
-                addView(TextView(context).apply {
-                    text = a.label; textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(10), 0, 0, 0)
-                    maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                })
-                isClickable = true
-                setOnClickListener { CarController.playMusicHere(a.pkg) }
-            }, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(10) })
-        }
-    }
-
     /** Pauses every video/audio on the page. */
-    fun pauseAll() { web.evaluateJavascript(Js.PAUSE_ALL, null); tv.leave(); books.pause(); Listen.pause(); videos.pause(); media.pause() }
 
-    // ---------- car media buttons (steering wheel) and the driving overlay's Play/Pause ----------
+    // ---------- car media buttons (steering wheel) and the players' Play/Pause ----------
 
     /** Play/pause what's on screen. [wantPlaying] null = toggle. */
     fun mediaPlayPause(wantPlaying: Boolean?) {
         when {
             lastOwn == "videos" && !videos.isPlaying && !media.isPlaying && videos.nowInfo != null -> if (wantPlaying == null) videos.playPause() else videos.setPlaying(wantPlaying)
             lastOwn == "media" && !videos.isPlaying && !media.isPlaying && media.nowInfo != null -> if (wantPlaying == null) media.playPause() else media.setPlaying(wantPlaying)
-            lastOwn == "books" && !videos.isPlaying && !media.isPlaying && books.nowInfo != null -> if (wantPlaying == null) books.playPause() else books.setPlaying(wantPlaying)
-            lastOwn == "listen" && !videos.isPlaying && !media.isPlaying && Listen.nowInfo != null -> if (wantPlaying == null) Listen.playPause() else Listen.setPlaying(wantPlaying)
             videos.visibility == VISIBLE || videos.isPlaying -> if (wantPlaying == null) videos.playPause() else videos.setPlaying(wantPlaying)
             media.visibility == VISIBLE || media.isPlaying -> if (wantPlaying == null) media.playPause() else media.setPlaying(wantPlaying)
             tv.visibility == VISIBLE && tv.isPlaying -> if (wantPlaying == null) tv.playPause() else tv.setPlaying(wantPlaying)
-            books.isPlaying || books.visibility == VISIBLE -> if (wantPlaying == null) books.playPause() else books.setPlaying(wantPlaying)
-            Listen.isPlaying || tunes.visibility == VISIBLE -> if (wantPlaying == null) Listen.playPause() else Listen.setPlaying(wantPlaying)
             else -> if (streamingPageOff()) web.evaluateJavascript(Js.PAUSE_ALL, null) // Streaming turned off: its page stays paused
                 else web.evaluateJavascript(when (wantPlaying) { true -> Js.PLAY; false -> Js.PAUSE_ALL; null -> Js.PLAY_PAUSE }, null)
         }
     }
 
-    /** Next / previous: 30 s forward or 10 s back in a video; the next or previous chapter in an audiobook; the next or previous channel on Live TV. */
+    /** Next / previous: 30 s forward or 10 s back in a video; the next or previous channel on Live TV. */
     fun mediaSkip(forward: Boolean) {
         when {
             lastOwn == "videos" && !videos.isPlaying && !media.isPlaying && videos.nowInfo != null -> videos.seekBy(if (forward) 30_000 else -10_000)
             lastOwn == "media" && !videos.isPlaying && !media.isPlaying && media.nowInfo != null -> media.seekBy(if (forward) 30_000 else -10_000)
-            lastOwn == "books" && !videos.isPlaying && !media.isPlaying && books.nowInfo != null -> books.skip(forward)
-            lastOwn == "listen" && !videos.isPlaying && !media.isPlaying && Listen.nowInfo != null -> Listen.skip(forward) // next / previous song
             videos.visibility == VISIBLE || videos.isPlaying -> videos.seekBy(if (forward) 30_000 else -10_000)
             media.visibility == VISIBLE || media.isPlaying -> media.seekBy(if (forward) 30_000 else -10_000)
-            books.isPlaying || books.visibility == VISIBLE -> books.skip(forward)
-            Listen.isPlaying || tunes.visibility == VISIBLE -> Listen.skip(forward)
             tv.visibility == VISIBLE -> tv.stepChannel(if (forward) 1 else -1) // Live TV: next / previous channel
             else -> if (Prefs.sp(context).getString("skip_mode", "seek") == "next")
                 web.evaluateJavascript(Js.nextVideo(forward)) { r -> if (r != "true") web.evaluateJavascript(Js.seekBy(if (forward) 30 else -10), null) }
@@ -1024,13 +726,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             videos.isPlaying -> { lastOwn = "videos"; cb(videos.nowInfo ?: NowInfo(true, videos.title)) }
             media.isPlaying -> { lastOwn = "media"; cb(media.nowInfo ?: NowInfo(true, media.title)) }
             tv.visibility == VISIBLE && tv.isPlaying -> { lastOwn = "tv"; cb(tv.nowInfo ?: NowInfo(false, tr("Live TV"))) }
-            books.isPlaying -> { lastOwn = "books"; cb(books.nowInfo ?: NowInfo(true, "Audiobook")) }
-            Listen.isPlaying -> { lastOwn = "listen"; cb(Listen.nowInfo ?: NowInfo(true, tr("My music"))) }
             // Paused, but it was the last of Wayside's own to play: it stays the one to start again.
             lastOwn == "videos" && videos.nowInfo != null -> cb(videos.nowInfo!!)
             lastOwn == "media" && media.nowInfo != null -> cb(media.nowInfo!!)
-            lastOwn == "books" && books.nowInfo != null -> cb(books.nowInfo!!)
-            lastOwn == "listen" && Listen.nowInfo != null -> cb(Listen.nowInfo!!)
             web.url == null || streamingPageOff() -> cb(NowInfo.NONE) // a service's page left paused with Streaming off isn't "playing"
             else -> {
                 val site = webBarTitle.text?.toString().orEmpty()
@@ -1075,7 +773,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         when {
             videos.visibility == VISIBLE || videos.isPlaying -> videos.seekBy(seconds * 1000L)
             media.visibility == VISIBLE || media.isPlaying -> media.seekBy(seconds * 1000L)
-            tv.visibility == VISIBLE || books.visibility == VISIBLE || tunes.visibility == VISIBLE || Listen.isPlaying -> {}
+            tv.visibility == VISIBLE -> {}
             else -> web.evaluateJavascript(Js.seekBy(seconds), null)
         }
     }
@@ -1100,19 +798,15 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         homeContent.removeAllViews()
         homeContent.setPadding(dp(20), dp(14), dp(20), dp(20))
 
-        // Header: name, clock
+        // Header: name, the garage button, clock
         homeContent.addView(LinearLayout(c).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), 0, dp(6), 0)
             addView(label(tr("Wayside"), 26f, bold = true, color = hp.text))
             addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
-            // Home · Music · Cockpit · Clock: here on wide screens.
-            (homeSwitch.parent as? ViewGroup)?.removeView(homeSwitch)
-            homeSwitch.tag = if (narrowHome) "row" else null; refreshModeSwitch(homeSwitch)
-            if (!narrowHome) addView(homeSwitch, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(16) })
+            garageBox = FrameLayout(c).also { addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(16) }) }
+            refreshGarageBox()
             addView(TextClock(c).apply { format24Hour = "HH:mm"; format12Hour = "h:mm"; textSize = 28f; setTextColor(hp.text); setTypeface(typeface, Typeface.BOLD) })
         })
-        // Narrow or tall screens: the buttons get their own row under the header.
-        if (narrowHome) homeContent.addView(homeSwitch, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
 
         // A new version is out: a short note (installing happens on the phone)
         Updates.check(c) { if (home.visibility == VISIBLE) rebuildHome() }
@@ -1124,13 +818,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
                 addView(ImageView(c).apply { setImageResource(app.wayside.R.drawable.ms_update) }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { rightMargin = dp(10) })
                 addView(label(tr("Wayside %1\$s is out · open Wayside on your phone to update", up.version), 14f), LinearLayout.LayoutParams(0, WRAP, 1f))
             }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
-        }
-
-        // Next game of each followed team or competition (chosen on the phone: My teams)
-        if (Tiles.on(c, "x:sport")) Follows.all(c).forEach { f ->
-            val card = if (f.isF1) F1Schedule.next(c) { if (home.visibility == VISIBLE) rebuildHome() }?.let { f1Card(it, f) }
-                else Fixtures.next(c, f) { if (home.visibility == VISIBLE) rebuildHome() }?.let { matchCard(it, f) }
-            if (card != null) homeContent.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
         }
 
         // Continue watching: your own servers and the streaming sites, in one row.
@@ -1207,10 +894,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private var homeNowArtUrl: String? = null
     private val homeNowTick = Runnable { updateHomeNow() }
 
-    /** What's playing (Wayside's own sound, or a music app), with previous / play-pause / next. */
+    /** What's playing in Wayside, with previous / play-pause / next. */
     private fun homeNowCard(p: Look.Palette): View = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setOnClickListener { openMusic() } // the big player
         setPadding(dp(14), dp(12), dp(14), dp(12))
         background = homeCardBg(p)
         val art = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(p.card2, dp(12).toFloat()); clipToOutline = true }
@@ -1223,11 +909,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             homeNowTitle = label("", 17f, bold = true, color = p.text).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
             homeNowSub = label("", 14f, color = p.muted).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
             addView(homeNowTitle); addView(homeNowSub)
-            // The music app's own buttons (shuffle, repeat, like…), up to three, under the song: beside the big
-            // buttons they ran off narrow cards and couldn't be pressed.
-            homeNowExtras = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-            homeNowExtrasKey = ""
-            addView(homeNowExtras, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(6) })
         }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(8) })
         fun btn(res: Int, desc: String, bg: Int, fg: Int, act: () -> Unit) = ImageView(context).apply {
             setImageResource(res); imageTintList = android.content.res.ColorStateList.valueOf(fg)
@@ -1235,141 +916,30 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             contentDescription = desc; isFocusable = true
             setOnClickListener { act(); postDelayed({ updateHomeNow() }, 400) }
         }
-        addView(btn(R.drawable.ms_prev, tr("Previous"), p.card2, p.text) { homeSkip(false) }, LinearLayout.LayoutParams(dp(56), dp(56)))
-        homeNowPlay = btn(R.drawable.ms_play, tr("Play/Pause"), p.accentStrong, Fonts.on(p.accentStrong)) { homePlayPause() }
+        addView(btn(R.drawable.ms_prev, tr("Previous"), p.card2, p.text) { mediaSkip(false) }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        homeNowPlay = btn(R.drawable.ms_play, tr("Play/Pause"), p.accentStrong, Fonts.on(p.accentStrong)) { mediaPlayPause(null); updateHomeNow() }
         addView(homeNowPlay, LinearLayout.LayoutParams(dp(64), dp(64)).apply { leftMargin = dp(10); rightMargin = dp(10) })
-        addView(btn(R.drawable.ms_next, tr("Next"), p.card2, p.text) { homeSkip(true) }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        addView(btn(R.drawable.ms_next, tr("Next"), p.card2, p.text) { mediaSkip(true) }, LinearLayout.LayoutParams(dp(56), dp(56)))
     }
 
     private var homeNowSrc: TextView? = null
-    private var homeNowExtras: LinearLayout? = null
-    private var homeNowExtrasKey = ""
 
-    private fun homeExtras(c: android.media.session.MediaController?, st: android.media.session.PlaybackState?) {
-        val row = homeNowExtras ?: return
-        val p = homeP
-        val acts = st?.customActions.orEmpty().take(3)
-        val key = (c?.packageName ?: "") + (c?.sessionToken?.hashCode() ?: 0) + acts.joinToString { it.action + it.icon }
-        if (key == homeNowExtrasKey) return
-        homeNowExtrasKey = key
-        row.removeAllViews()
-        if (c == null) return
-        val pkgCtx = try { context.createPackageContext(c.packageName, 0) } catch (_: Exception) { null }
-        acts.forEach { a ->
-            row.addView(ImageView(context).apply {
-                try { setImageDrawable(pkgCtx?.getDrawable(a.icon)) } catch (_: Exception) {}
-                imageTintList = android.content.res.ColorStateList.valueOf(p.text)
-                scaleType = ImageView.ScaleType.CENTER_INSIDE
-                setPadding(dp(12), dp(12), dp(12), dp(12)); background = rounded(p.card2, dp(99).toFloat())
-                contentDescription = a.name; isFocusable = true
-                setOnClickListener { try { c.transportControls.sendCustomAction(a, null) } catch (_: Exception) {}; postDelayed({ homeNowExtrasKey = ""; updateHomeNow() }, 500) }
-            }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { if (row.childCount > 0) leftMargin = dp(10) })
-        }
-    }
-
-    private fun musicController() = if (NowPlaying.hasAccess(context)) NowPlaying.soundController(context) else null
-
-    /** Which of Wayside's own players played last ("videos", "media", "books", "tv", "web"): a paused one stays in charge. */
+    /** Which of Wayside's own players played last ("videos", "media", "tv", "web"): a paused one stays in charge. */
     private var lastOwn: String? = null
-    /** Who played last, Wayside ("own") or a music app ("app"): when both are paused, that one stays in the players. */
-    private var lastSound: String? = null
 
-    /**
-     * Which sound the players (driving screen, home card, phone launchpad) control. Wayside's own (a video whose picture
-     * is hidden while driving, Live TV, a book…) also when paused, so it can be paused, started again and moved
-     * back or forward like music; a music app only when it plays and Wayside's own doesn't.
-     */
-    fun soundSource(cb: (own: NowInfo?, app: android.media.session.MediaController?) -> Unit) {
-        val ext = musicController()
-        val extPlaying = ext?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
-        nowInfo { n ->
-            val mine = n.takeIf { it.title.isNotBlank() }
-            if (mine?.playing == true) lastSound = "own" else if (extPlaying) lastSound = "app"
-            val own = when {
-                mine == null -> null
-                mine.playing -> mine
-                extPlaying -> null
-                lastSound == "app" && ext?.metadata != null -> null
-                else -> mine
-            }
-            cb(own, if (own != null) null else ext?.takeIf { it.metadata != null })
-        }
-    }
-
-
-    /**
-     * The car's own media buttons (steering wheel, Android Auto's media card) reach Wayside's session. They act on the
-     * same sound the players show: a music app playing under Wayside gets its own next / previous / play / pause,
-     * Wayside's own video or book its pause and 30 s / 10 s jumps.
-     */
-    fun carKey(play: Boolean? = null, skip: Int = 0) = soundSource { own, ext ->
-        if (own == null && ext != null) {
-            val t = ext.transportControls
-            when {
-                skip > 0 -> t.skipToNext()
-                skip < 0 -> t.skipToPrevious()
-                play == true -> t.play()
-                play == false -> t.pause()
-                ext.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING -> t.pause()
-                else -> t.play()
-            }
-        } else if (skip != 0) mediaSkip(skip > 0) else mediaPlayPause(play)
-    }
-
-    private fun homePlayPause() = soundSource { own, ext ->
-        if (own == null && ext != null) {
-            val playing = ext.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
-            if (playing) ext.transportControls.pause() else ext.transportControls.play()
-            // Some apps (Spotify after a pause, for one) ignore play() from another app: if nothing changed, the
-            // same press as a media button, which they do answer.
-            postDelayed({
-                if ((ext.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) == playing) {
-                    val code = if (playing) android.view.KeyEvent.KEYCODE_MEDIA_PAUSE else android.view.KeyEvent.KEYCODE_MEDIA_PLAY
-                    try {
-                        ext.dispatchMediaButtonEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
-                        ext.dispatchMediaButtonEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
-                    } catch (_: Exception) {}
-                }
-                postDelayed({ updateHomeNow() }, 500)
-            }, 700)
-        } else mediaPlayPause(null)
-        updateHomeNow()
-    }
-
-    private fun homeSkip(forward: Boolean) = soundSource { own, ext ->
-        if (own == null && ext != null) { if (forward) ext.transportControls.skipToNext() else ext.transportControls.skipToPrevious() }
-        else mediaSkip(forward)
-    }
+    /** The car's own media buttons (steering wheel, Android Auto's media card) reach Wayside's session. */
+    fun carKey(play: Boolean? = null, skip: Int = 0) { if (skip != 0) mediaSkip(skip > 0) else mediaPlayPause(play) }
 
     private fun updateHomeNow() {
         removeCallbacks(homeNowTick)
         val t = homeNowTitle ?: return
-        fun show(title: String, sub: String, playing: Boolean) {
-            homeNowBox?.visibility = if (title.isBlank()) GONE else VISIBLE
-            t.text = title.ifBlank { tr("Nothing playing") }
-            homeNowSub?.text = if (title.isBlank()) tr("Pick music or a video below") else sub
-            homeNowPlay?.setImageResource(if (playing) R.drawable.ms_pause else R.drawable.ms_play)
-        }
-        soundSource { own, ext ->
-            val m = ext?.metadata
-            if (own == null && ext != null && m != null) {
-                show(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).orEmpty(), m.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
-                    ext.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING)
-                // The picture only when the song changes (fetching it every second is slow on the car's screen).
-                val artKey = "ext:" + ext.packageName + m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) + m.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
-                if (artKey != homeNowArtUrl) {
-                    homeNowArtUrl = artKey
-                    homeNowArt?.let { v -> (m.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART))?.let { v.setImageBitmap(it) } ?: v.setImageDrawable(null) }
-                }
-                homeNowSrc?.text = PhoneApps.label(context, ext.packageName)
-                homeExtras(ext, ext.playbackState)
-            } else {
-                homeNowSrc?.text = if (own != null) "Wayside" else ""
-                homeExtras(null, null)
-                val n = own ?: NowInfo.NONE
-                show(n.title, n.subtitle, n.playing)
-                if (n.art != homeNowArtUrl) { homeNowArtUrl = n.art; homeNowArt?.let { if (n.art != null) Images.load(n.art, it) else it.setImageDrawable(null) } }
-            }
+        nowInfo { n ->
+            homeNowBox?.visibility = if (n.title.isBlank()) GONE else VISIBLE
+            homeNowSrc?.text = if (n.title.isBlank()) "" else "Wayside"
+            t.text = n.title
+            homeNowSub?.text = n.subtitle
+            homeNowPlay?.setImageResource(if (n.playing) R.drawable.ms_pause else R.drawable.ms_play)
+            if (n.art != homeNowArtUrl) { homeNowArtUrl = n.art; homeNowArt?.let { if (n.art != null) Images.load(n.art, it) else it.setImageDrawable(null) } }
         }
         if (home.visibility == VISIBLE) postDelayed(homeNowTick, 2000)
     }
@@ -1416,67 +986,18 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             }) { showMedia(); if (media.visibility == VISIBLE) media.playItem(e.server, m) }
     }
 
-    // ---------- sport ----------
-
-    private fun matchCard(m: Match, f: Follow): View {
-        val local = m.kickoff.atZone(ZoneId.systemDefault())
-        val day = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()).format(local)
-        val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(local)
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(f.color, dp(14).toFloat())
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            val who = if (f.teamId == null) f.name.uppercase() else tr("NEXT %1\$s GAME", f.name.uppercase())
-            addView(label(if (m.isLive()) tr("● LIVE NOW · %1\$s · %2\$s", f.name.uppercase(), m.competition) else "$who · ${m.competition}", 12f, color = 0xCCFFFFFF.toInt()))
-            addView(label(m.title, 22f, bold = true))
-            addView(label("$day · $time", 15f, color = 0xEEFFFFFF.toInt()))
-        }
-    }
-
-    /** Formula 1 weekend: next session up front; tap to see every session. */
-    private fun f1Card(w: F1Weekend, f: Follow): View {
-        val cur = w.current() ?: return View(context)
-        val zone = ZoneId.systemDefault()
-        val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
-        val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-        fun whenText(s: F1Session) = s.start.atZone(zone).let { "${dayFmt.format(it)} · ${timeFmt.format(it)}" }
-        val live = cur.isLive()
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(f.color, dp(14).toFloat())
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            val head = if (f.name == "Formula 1") tr("FORMULA 1") else tr("FORMULA 1 · %1\$s", f.name.uppercase())
-            addView(label(if (live) tr("● LIVE NOW · %1\$s · %2\$s", head, w.race) else "$head · ${w.race}", 12f, color = 0xCCFFFFFF.toInt()))
-            addView(label(if (live) tr("%1\$s on now", cur.name) else tr("Next: %1\$s", cur.name), 22f, bold = true))
-            addView(label(whenText(cur) + (if (w.circuit.isNotBlank()) "  —  ${w.circuit}" else ""), 15f, color = 0xEEFFFFFF.toInt()))
-            if (f.key in expanded) {
-                w.sessions.forEach { s ->
-                    val mark = when { s.isLive() -> "●  "; s.isOver() -> "✓  "; else -> "    " }
-                    addView(label("$mark${whenText(s)}   ${s.name}", 15f, bold = s == cur,
-                        color = if (s.isOver()) 0x88FFFFFF.toInt() else Color.WHITE).apply { setPadding(0, dp(3), 0, 0) })
-                }
-            } else addView(label(tr("Tap for every session"), 12f, color = 0xCCFFFFFF.toInt()))
-            setOnClickListener { if (!expanded.remove(f.key)) expanded += f.key; rebuildHome() }
-        }
-    }
-
-
     /** A switch changed in Sections on the phone: the home shows it at once, and a part turned off closes. */
     fun refreshSections() {
         refreshSideButton()
-        refreshModeSwitches()
-        val open = listOf(tv to "b:tv", tunes to "b:music", books to "b:books", videos to "b:videos", media to "b:media",
-            ship to "b:spaceship", saver to "b:saver", pause to "b:pause", mirror to "b:remoteplay")
+        val open = listOf(tv to "b:tv", videos to "b:videos", media to "b:media", mirror to "b:remoteplay")
         // the web page stays loaded under the other screens: a service's page is "open" only when nothing covers it
         val pageOff = streamingPageOff()
         if (pageOff) web.evaluateJavascript(Js.PAUSE_ALL, null)
-        val pageShown = pageOff && listOf(ship, media, videos, books, tunes, saver, pause, mirror, tv, home).none { it.visibility == VISIBLE }
-        if (sectionOff("b:books")) books.pause() // an audiobook stops with its section
-        if (sectionOff("b:music")) Listen.pause()
+        val pageShown = pageOff && listOf(media, videos, mirror, tv, home).none { it.visibility == VISIBLE }
         if (sectionOff("b:videos")) videos.pause()
         if (sectionOff("b:media")) media.pause()
         // play/pause and the media card no longer pick up something whose section is off
-        if ((lastOwn == "books" && sectionOff("b:books")) || (lastOwn == "listen" && !Listen.isOn) || (lastOwn == "videos" && sectionOff("b:videos")) || (lastOwn == "media" && sectionOff("b:media"))) lastOwn = null
+        if ((lastOwn == "videos" && sectionOff("b:videos")) || (lastOwn == "media" && sectionOff("b:media"))) lastOwn = null
         val closing = open.any { (v, k) -> v.visibility == VISIBLE && sectionOff(k) } || pageShown
         if (closing) showHome() else if (home.visibility == VISIBLE) rebuildHome()
     }
@@ -1487,39 +1008,10 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     /** Is this part of Wayside turned off in Sections on the phone? */
     private fun sectionOff(key: String) = !Tiles.on(context, key)
 
-    fun showShip() {
-        if (sectionOff("b:spaceship")) { showHome(); return } // turned off in Sections
-        exitFullscreen()
-        hideMirror()
-        hideSaver(); hidePause()
-        hideBooks(pause = false) // an audiobook or a page's sound can carry on
-        hideTunes(pause = false)
-        hideVideos()
-        hideMedia()
-        hideTv()
-        home.visibility = GONE
-        ambient.visibility = GONE
-        ship.visibility = VISIBLE
-        ship.setActive(true)
-        musicOpen = false; clockOpen = false; setCover(false)
-        shipSwitch.visibility = VISIBLE; refreshModeSwitches()
-    }
-
-    private fun hideShip() {
-        if (ship.visibility != VISIBLE) return
-        ship.setActive(false)
-        ship.visibility = GONE
-        shipSwitch.visibility = GONE
-    }
-
     fun showVideos() {
         if (sectionOff("b:videos")) { showHome(); return } // turned off in Sections
         exitFullscreen()
-        hideShip()
         hideMirror()
-        hideSaver(); hidePause()
-        hideBooks(pause = true)
-        hideTunes(pause = true)
         hideMedia()
         web.evaluateJavascript(Js.PAUSE_ALL, null)
         hideTv()
@@ -1532,11 +1024,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     fun showMedia() {
         if (sectionOff("b:media")) { showHome(); return } // turned off in Sections
         exitFullscreen()
-        hideShip()
         hideMirror()
-        hideSaver(); hidePause()
-        hideBooks(pause = true)
-        hideTunes(pause = true)
         hideVideos()
         web.evaluateJavascript(Js.PAUSE_ALL, null)
         hideTv()
@@ -1557,112 +1045,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         videos.pause()
         if (videos.visibility != VISIBLE) return
         videos.visibility = GONE
-    }
-
-    fun showBooks() {
-        if (sectionOff("b:books")) { showHome(); return } // turned off in Sections
-        hideTunes(pause = false)
-        exitFullscreen()
-        hideShip()
-        hideMirror()
-        hideSaver(); hidePause()
-        hideVideos()
-        hideMedia()
-        web.evaluateJavascript(Js.PAUSE_ALL, null)
-        hideTv()
-        home.visibility = GONE
-        ambient.visibility = GONE
-        books.visibility = VISIBLE
-        books.start()
-    }
-
-    /** My music. The sound itself carries on while driving. */
-    fun showTunes() {
-        if (sectionOff("b:music")) { showHome(); return } // turned off in Sections
-        exitFullscreen()
-        hideShip()
-        hideMirror()
-        hideSaver(); hidePause()
-        hideVideos()
-        hideMedia()
-        hideBooks(pause = false)
-        hideTv()
-        home.visibility = GONE
-        ambient.visibility = GONE
-        tunes.visibility = VISIBLE
-        tunes.start()
-    }
-
-    private fun hideTunes(pause: Boolean) {
-        if (pause) Listen.pause()
-        if (tunes.visibility != VISIBLE) return
-        tunes.stop()
-        tunes.visibility = GONE
-    }
-
-    /** A song started on the phone: the car's buttons and the driving screen control it. */
-    fun listenStarted() { lastOwn = "listen"; books.pause(); videos.pause(); media.pause() }
-
-    private fun hideBooks(pause: Boolean) {
-        if (pause) books.pause()
-        if (books.visibility != VISIBLE) return
-        books.stop()
-        books.visibility = GONE
-    }
-
-    /** Aerial videos, day or night by the clock. Tap anywhere to come back. */
-    fun showSaver() {
-        post { applySplit() }
-        if (sectionOff("b:saver")) { showHome(); return } // turned off in Sections
-        exitFullscreen()
-        hideMirror() // don't keep sharing the phone's screen unseen underneath
-        hideBooks(pause = false) // the screensaver is silent; the reading can go on
-        hidePause()
-        hideTunes(pause = false)
-        hideVideos()
-        hideMedia()
-        hideShip()
-        web.evaluateJavascript(Js.PAUSE_ALL, null)
-        hideTv()
-        home.visibility = GONE
-        ambient.visibility = GONE // stop drawing the home background underneath
-        saver.visibility = VISIBLE
-        saver.start()
-    }
-
-    /** The break (5.0): timer, charging in EV mode, ambience, photos. Parked only; the timer and ambience go on after. */
-    fun showPause() {
-        if (sectionOff("b:pause")) { showHome(); return }
-        exitFullscreen()
-        hideMirror()
-        hideBooks(pause = false)
-        hideTunes(pause = false)
-        hideVideos()
-        hideMedia()
-        hideShip()
-        hideSaver()
-        web.evaluateJavascript(Js.PAUSE_ALL, null)
-        hideTv()
-        home.visibility = GONE
-        ambient.visibility = GONE
-        pause.visibility = VISIBLE
-        pause.start()
-    }
-
-    private fun hidePause() {
-        if (pause.visibility != VISIBLE) return
-        pause.stop()
-        pause.visibility = GONE
-    }
-
-    /** The break timer ran out: the break screen says so. */
-    fun pauseOver() { if (pause.visibility == VISIBLE) pause.overNow() }
-
-    private fun hideSaver() {
-        post { applySplit() }
-        if (saver.visibility != VISIBLE) return
-        saver.stop()
-        saver.visibility = GONE
     }
 
     private fun buildMirror() {
@@ -1698,11 +1080,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         // The car screen is closing (unplugged): nothing may keep playing or running unseen on the phone.
         try { web.evaluateJavascript(Js.PAUSE_ALL, null); web.onPause() } catch (_: Exception) {}
         try { tv.leave() } catch (_: Exception) {}
-        hideMirror(); hideSaver(); hidePause(); hideShip()
+        hideMirror()
         if (WatchStore.onChange === watchListener) WatchStore.onChange = null
         // Free the players.
-        books.release()
-        tunes.release()
         videos.release()
         media.release()
         super.onDetachedFromWindow()
@@ -1743,15 +1123,10 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     fun showMirror(openApp: String? = null) {
-        post { applySplit() }
         if (sectionOff(if (openApp == null) "b:remoteplay" else "a:$openApp")) { showHome(); return } // turned off in Sections
         exitFullscreen()
-        hideSaver(); hidePause()
-        hideBooks(pause = true)
-        hideTunes(pause = true)
         hideVideos()
         hideMedia()
-        hideShip()
         web.evaluateJavascript(Js.PAUSE_ALL, null)
         hideTv()
         home.visibility = GONE
@@ -1764,7 +1139,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     private fun hideMirror() {
-        post { applySplit() }
         if (mirror.visibility != VISIBLE) return
         mirror.visibility = GONE
         Mirror.stop()
@@ -1805,8 +1179,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     companion object {
         private const val BG = 0xFF0D0F13.toInt()
         private const val SIDEBAR_DP = 76
-        /** About 2 cm on most car screens: Android Auto's own home button can sit in the top-right corner. */
-        private const val MODE_SWITCH_END_DP = 120
         private const val WEB_BAR_DP = 52
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT

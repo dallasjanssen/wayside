@@ -10,7 +10,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Night mode for the car screen and the cockpit: darker, softer colours after dark where you're driving.
+ * Night mode for the car screen: darker, softer colours after dark where you're driving.
  * "Automatic" follows the car's own day/night signal while connected (from 4.1.0-beta6), else the sun at the phone's
  * last known position (no internet needed); without a position it uses the clock (20:00–07:00). It can also be fixed to day or night in Help & settings.
  */
@@ -44,12 +44,11 @@ object Night {
     }
 
     /** The phone's last known position (only if location is already allowed; nothing is asked or sent). */
-    // The last known position, asked of Android at most every 10 minutes (the launchpad asks every second).
+    // The last known position, asked of Android at most every 10 minutes.
     private var whereAt = 0L
     private var whereCached: Pair<Double, Double>? = null
 
     private fun where(c: Context): Pair<Double, Double>? {
-        CockpitData.lastLatLon()?.let { return it }
         val now = android.os.SystemClock.elapsedRealtime()
         if (whereAt != 0L && now - whereAt < 600_000) return whereCached
         whereAt = now
@@ -58,7 +57,7 @@ object Night {
     }
 
     private fun whereNow(c: Context): Pair<Double, Double>? {
-        if (!CockpitData.hasLocation(c)) return null
+        if (!SiteLocation.phoneAllows(c)) return null
         return try {
             val lm = c.getSystemService(LocationManager::class.java)
             listOf(LocationManager.PASSIVE_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)

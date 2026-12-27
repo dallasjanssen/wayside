@@ -88,7 +88,7 @@ class HelpActivity : AppCompatActivity() {
         page.addView(u.section(tr("Technical settings")))
         val st = u.card()
         val delay = Prefs.sp(this).getInt("audio_delay_ms", 0)
-        u.addRow(st, u.row(u.icon(res = R.drawable.ms_lyrics, bg = 0xFF00897B.toInt()), tr("Sound and picture in sync"),
+        u.addRow(st, u.row(u.icon(res = R.drawable.ic_playpause, bg = 0xFF00897B.toInt()), tr("Sound and picture in sync"),
             if (delay > 0) tr("Sound held back by %1\$s ms on websites", delay) else tr("Off · if the sound on the car comes before the picture, set a delay"),
             { audioDelayDialog() }, u.pill(if (delay > 0) "$delay ms" else tr("Off"), if (delay > 0) PhoneUi.GREEN else PhoneUi.MUTED, filled = delay > 0) { audioDelayDialog() }))
         u.addRow(st, u.row(u.icon(res = R.drawable.ms_shield, bg = 0xFF455A64.toInt()), tr("Block ads and trackers on websites"),

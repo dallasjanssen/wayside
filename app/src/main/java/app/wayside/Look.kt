@@ -44,22 +44,16 @@ object Look {
 
 
     private val PLAIN = Hue(0xFF2B3039.toInt(), 0xFFF3F4F6.toInt(), 0xFF2B3039.toInt(), 0xFFF3F4F6.toInt())
-    val TV = PLAIN; val STREAM = PLAIN; val MUSIC = PLAIN; val COCKPIT = PLAIN; val MEDIA = PLAIN
-    val BOOKS = PLAIN; val SAVER = PLAIN; val PHONE = PLAIN
+    val TV = PLAIN; val STREAM = PLAIN; val MEDIA = PLAIN; val PHONE = PLAIN
 
-    /** What a home tile looks like and whether it may open while driving (cockpit only; music has its own player). */
+    /** What a home tile looks like. */
     class TileLook(val label: String, val icon: Int, val hue: Hue)
 
     fun tile(key: String, label: String): TileLook = when {
         key == "b:tv" -> TileLook(tr("Live TV"), R.drawable.ic_tv, TV)
         key.startsWith("s:") -> TileLook(label, R.drawable.ms_video, STREAM)
-        key == "b:music" -> TileLook(tr("My music"), R.drawable.ms_music, MUSIC)
-        key == "b:spaceship" -> TileLook(tr("Cockpit"), R.drawable.ms_rocket, COCKPIT)
         key == "b:media" -> TileLook(tr("My media"), R.drawable.ms_folder, MEDIA)
         key == "b:web" -> TileLook(tr("Web browser"), R.drawable.ms_web, STREAM)
-        key == "b:books" -> TileLook(tr("Books"), R.drawable.ms_book, BOOKS)
-        key == "b:saver" -> TileLook(tr("Screensaver"), R.drawable.ms_landscape, SAVER)
-        key == "b:pause" -> TileLook(tr("Break"), R.drawable.ms_timer, BOOKS)
         key == "b:videos" -> TileLook(tr("Phone videos"), R.drawable.ms_video, MEDIA)
         key == "b:remoteplay" -> TileLook(tr("Phone screen"), R.drawable.ms_screen, PHONE)
         key.startsWith("a:") -> TileLook(label, R.drawable.ms_apps, PHONE)

@@ -22,7 +22,6 @@ object Migrate5 {
             if (saved[WELCOME_DONE] != true) out[WELCOME_DONE] = true
             if (WHATS_NEW !in saved) out[WHATS_NEW] = true
         }
-        if (CarKind.PREF !in saved) out[CarKind.PREF] = CarKind.UNSET.id
         out[SCHEMA] = VERSION // last, so an interrupted run is simply repeated
         return out
     }

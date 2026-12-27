@@ -69,18 +69,6 @@ object SetupCheck {
             else -> Item(null, tr("Not on the car yet"), tr("Connect the car and open Wayside from Android Auto's app list. Open this page while connected to check."))
         }
 
-        val notif = NowPlaying.hasAccess(c)
-        out += Item(notif, tr("Notification access"),
-            if (notif) tr("On · the players and the steering wheel follow your music app")
-            else tr("Off · needed for the music players and the steering-wheel buttons with Spotify and other apps"),
-            if (notif) null else tr("Allow"), if (notif) null else { x -> NowPlaying.openAccessSettings(x) })
-
-        val loc = CockpitData.hasLocation(c)
-        out += Item(loc, tr("Location"),
-            if (loc) tr("On · speed from GPS when the car doesn't share it, and the weather")
-            else tr("Off · without it there's no GPS speed on the cockpits and no weather"),
-            if (loc) null else tr("Allow"), if (loc) null else { x -> openAppSettings(x, x.packageName) })
-
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             val alarms = app.wayside.tv.TvRecorder.canExact(c)
             out += Item(alarms, tr("Alarms and reminders"),

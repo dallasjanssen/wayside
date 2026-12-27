@@ -3,7 +3,7 @@ package app.wayside
 import android.content.Context
 
 /**
- * The order of the tiles on the car's home screen (Live TV, My music, Books, Phone screen,
+ * The order of the tiles on the car's home screen (Live TV, My media, Phone screen,
  * your streaming services and your phone apps), and which built-in ones are hidden.
  * New tiles go at the end until you move them.
  */
@@ -16,8 +16,7 @@ object Tiles {
 
     /** First on the home, then your sites, then the rest: the order until you change it. */
     private val FIRST = listOf("b:tv" to "Live TV", "b:media" to "My media", "b:web" to "Web browser")
-    private val REST = listOf("b:videos" to "Phone videos", "b:music" to "My music", "b:books" to "Books", "b:remoteplay" to "Phone screen",
-        "b:spaceship" to "Spaceship mode", "b:saver" to "Screensaver", "b:pause" to "Break")
+    private val REST = listOf("b:videos" to "Phone videos", "b:remoteplay" to "Phone screen")
 
     /** Every tile that could be on the car, in your order. */
     fun all(c: Context): List<Tile> {
@@ -48,17 +47,11 @@ object Tiles {
 
     val SECTIONS = listOf(
         Section("b:tv", "Live TV", "IPTV: your playlists, the guide and recordings"),
-        Section("b:music", "My music", "Songs from folders you pick on this phone"),
         Section("x:streaming", "Streaming services", "Your services' websites"),
         Section("x:continue", "Continue watching", "The row of what you were watching"),
         Section("b:media", "My media", "Your Jellyfin library"),
         Section("b:videos", "Phone videos", "The videos saved on this phone"),
-        Section("b:books", "Books", "Free audiobooks, with the book's text"),
-        Section("b:spaceship", "Cockpit", "Spaceship mode and the drive view"),
-        Section("b:saver", "Screensaver", "Aerial videos while you wait"),
-        Section("b:pause", "Break", "A break timer, ambience and your photos; charging in EV mode"),
         Section("x:phone", "Phone apps and screen", "Your phone's apps and the whole phone screen on the car"),
-        Section("x:sport", "Sport", "Your teams' next games on the car's home"),
     )
 
     /** The section a tile or section key belongs to. */
@@ -71,12 +64,9 @@ object Tiles {
     /** With these sections turned off, is this key's section on? */
     internal fun on(off: Set<String>, key: String) = sectionOf(key) !in off
 
-    /** Turned off until you switch them on in Settings › Sections. */
-    val OFF_AT_FIRST = setOf("b:spaceship", "b:saver", "b:pause", "x:sport")
+    fun sectionsOff(c: Context): Set<String> = Prefs.sp(c).getStringSet(SECTIONS_OFF, emptySet())!!.toSet()
 
-    fun sectionsOff(c: Context): Set<String> = Prefs.sp(c).getStringSet(SECTIONS_OFF, OFF_AT_FIRST)!!.toSet()
-
-    /** Is the section of this tile ("b:tv", "s:…", "a:…") or this section ("x:sport") turned on? */
+    /** Is the section of this tile ("b:tv", "s:…", "a:…") or this section ("x:phone") turned on? */
     fun on(c: Context, key: String) = on(sectionsOff(c), key)
 
     fun setSection(c: Context, key: String, on: Boolean) {

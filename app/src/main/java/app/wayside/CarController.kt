@@ -28,8 +28,6 @@ class CarPresentation(ctx: Context, display: Display) : Presentation(ctx, displa
         val v = CarUi(android.view.ContextThemeWrapper(context, R.style.WaysideCarText))
         ui = v
         setContentView(v)
-        // "Play on the car" was pressed on the phone before connecting: the screensaver starts now.
-        v.postDelayed({ if (SaverLibrary.takeStartOnConnect(context)) v.showSaver() }, 1500)
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 }
@@ -167,7 +165,6 @@ object CarController {
             }
             display = created
             sessionStart = System.currentTimeMillis()
-            TeamRadio.newSession()
             startDrivingWatch(context)
             AaInstall.reportResult(context) // also when Wayside is first opened in the car, not on the phone
             Net.main.postDelayed({ WaysideWidget.update(context) }, 1500) // home-screen widget: "In the car"
@@ -204,7 +201,7 @@ object CarController {
                 try { shown?.uiOrNull?.destroy(); shown?.dismiss() } catch (_: Throwable) {}
                 presentation = null
                 created.release(); display = null; sessionStart = 0
-                // Nothing is on the car screen: no GPS watch, no steering-wheel buttons until the next attempt.
+                // Nothing is on the car screen: no steering-wheel buttons until the next attempt.
                 stopDrivingWatch()
                 return
             }
@@ -223,10 +220,7 @@ object CarController {
 
     fun release() {
         visibleArea = null // the next car tells its own
-        lastSpeed = null; odometerMeters = null; energyPercent = null; rangeMeters = null // the next screen must not show the last car's numbers
-        Pause.carGone(); Ambience.stop() // the charging readings belong to this car; the ambience ends with the car
         pendingUi = null; simpleKind = "web"
-        handler.removeCallbacks(leaveSoon) // a music app picked just before unplugging must not close the next session
         stopDrivingWatch()
         // Ending the session must not depend on the car screen's view still being there.
         val ctx = ui?.context ?: appContext
@@ -236,7 +230,6 @@ object CarController {
             ctx?.let { Perf.save(it) }
         }
         sessionStart = 0
-        ctx?.let { TeamRadio.stop(it) }
         CarMedia.stop()
         CarFocus.clear(); panMode = false
         try { ui?.leaveTv() } catch (_: Exception) {}
@@ -261,32 +254,6 @@ object CarController {
     /** Set by the car screen: opens the Android Auto keyboard (used by the sidebar's keyboard icon). */
     var openKeyboard: (() -> Unit)? = null
 
-    /** Set by the car screen: closes CarHub so Android Auto shows the app that's now playing. */
-    var leaveApp: (() -> Unit)? = null
-    private val leaveSoon = Runnable { leaveApp?.invoke() }
-
-    /** "Switch to Spotify": pause the page, start Spotify, then step out of the way. */
-    fun switchToSpotify() = switchToMusic(NowPlaying.SPOTIFY)
-
-    /** A music app picked on the car (also while driving): pause Wayside's own sound, start it, then step aside for its player. */
-    fun switchToMusic(pkg: String) {
-        val u = ui ?: return
-        u.pauseAll()
-        MusicApps.play(u.context.applicationContext, pkg)
-        // Give the app a moment to start, then close Wayside on the car screen: Android Auto shows that app's player.
-        handler.removeCallbacks(leaveSoon); handler.postDelayed(leaveSoon, 900)
-    }
-
-    /** On the driving screen: start [pkg] and stay, so its player here (progress, buttons, playlists) takes over. */
-    fun playMusicHere(pkg: String) {
-        val u = ui ?: return
-        u.pauseAll()
-        MusicApps.play(u.context.applicationContext, pkg)
-    }
-
-    /** "Open in …": hand over to the music app's own player in Android Auto (it keeps playing). */
-    fun openMusicApp(@Suppress("UNUSED_PARAMETER") pkg: String) { leaveApp?.invoke() }
-
     // ---------- Simple controls (cars without a touchscreen) ----------
 
     /** What the car's play screen shows in Simple controls: "web", "tv", "video" or "other". */
@@ -309,70 +276,26 @@ object CarController {
         return null
     }
 
-    // ---------- speed ----------
-
-    /** m/s, or null if the car doesn't report speed. */
-    /** The car's last reported speed in m/s (null = the car doesn't say), for Spaceship mode. */
-    var lastSpeed: Float? = null
-        private set
-    /** When the car last sent its speed (SystemClock.elapsedRealtime), 0 = never. */
-    @Volatile var lastSpeedAt = 0L
-        private set
-    /** The car's speed if it arrived in the last 3 s, else null (then Spaceship mode falls back to GPS). */
-    fun freshCarSpeed(): Float? = lastSpeed?.takeIf { android.os.SystemClock.elapsedRealtime() - lastSpeedAt < 3000 }
-    /** Set by the car session: asks for the phone's location (GPS speed and weather in Spaceship mode), then runs the callback if granted. */
-    var requestLocation: ((() -> Unit) -> Unit)? = null
-    /** From the car, where it shares them (else null): odometer, fuel/battery %, range left. */
-    var odometerMeters: Float? = null
-    var energyPercent: Float? = null
-    var rangeMeters: Float? = null
-
-    fun setSpeed(metersPerSecond: Float?) {
-        lastSpeed = metersPerSecond
-        lastSpeedAt = if (metersPerSecond != null) android.os.SystemClock.elapsedRealtime() else 0L
-    }
-
     private var appContext: Context? = null
-    private var gpsStarted = false
     private val watch = object : Runnable {
         private var n = 0
         override fun run() {
             if (++n % 60 == 0) appContext?.let { Perf.save(it) } // once a minute: kept for the performance report
             if (n % 60 == 1) appContext?.let { c -> ui?.setNight(Night.isNight(c)) } // night mode, checked every minute
-            if (n % 60 == 30) appContext?.let { c -> radioTick(c) }
             handler.postDelayed(this, 1000)
         }
     }
 
     private fun startDrivingWatch(c: Context) {
         appContext = c.applicationContext
-        // GPS only if location is already allowed: no new permission request for this.
-        if (!gpsStarted && CockpitData.hasLocation(c)) { CockpitData.start(c.applicationContext, weather = false); gpsStarted = true }
         handler.removeCallbacks(watch); handler.post(watch)
     }
 
-    /** Team radio, about once a minute while an F1 cockpit is on the car screen. */
-    private fun radioTick(c: Context) {
-        val u = ui ?: return
-        if (!u.cockpitOnScreen || !TeamRadio.f1Look(c)) return
-        val w = CockpitData.weather
-        val trip = u.cockpitTripKm.let { if (Prefs.miles(c)) it * 0.621371 else it }
-        TeamRadio.tick(c, energyPercent, if (sessionStart > 0) (System.currentTimeMillis() - sessionStart) / 60000 else 0,
-            trip, (w?.precipMm ?: 0.0) > 0.2)
-    }
-
-    private fun stopDrivingWatch() {
-        handler.removeCallbacks(watch)
-        if (gpsStarted) { CockpitData.stop(weather = false); gpsStarted = false }
-    }
+    private fun stopDrivingWatch() = handler.removeCallbacks(watch)
 
     /** Developer menu: what Wayside knows about the car right now, in plain lines. */
     fun debugState(): String = buildString {
-        val kmh = { v: Float? -> v?.let { "%.1f km/h".format(it * 3.6f) } ?: "none" }
         appendLine("Car on Android Auto: " + if (ui != null) "yes" else "no")
-        appendLine("Car speed: " + kmh(freshCarSpeed()))
-        appendLine("Phone GPS speed: " + kmh(CockpitData.freshGpsSpeed()))
-        appendLine("GPS on: $gpsStarted")
         append("Visible area: " + (visibleArea?.toShortString() ?: "whole screen"))
     }
 
