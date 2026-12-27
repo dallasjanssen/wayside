@@ -663,5 +663,6 @@
  "In Settings › Buttons in the car › Next/previous buttons in videos, choose \"Next video\". It works on YouTube; other sites keep jumping 30 seconds.": "在“设置 › 车内按钮 › 视频中的上一个/下一个按钮”里选择“下一个视频”。在 YouTube 上有效；其他网站仍会跳 30 秒。",
  "On some phones the screen behind the steering wheel takes what the web page needs. In Settings › Fit the car screen, turn Screen behind the steering wheel off (or set \"Ask the car: off\"), turn off Moving background under What shows on the car, then reconnect the car.": "在某些手机上，方向盘后的屏幕会占用网页所需的资源。在“设置 › 适配车机屏幕”中关闭“方向盘后的屏幕”（或设为“请求车辆：关”），在“车上显示的内容”中关闭“动态背景”，然后重新连接汽车。",
  "Keyboard": "键盘",
- "Reload": "重新加载"
+ "Reload": "重新加载",
+ "Videos": "视频"
 }
