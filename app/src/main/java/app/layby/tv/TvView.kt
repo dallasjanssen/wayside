@@ -61,6 +61,12 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
     private val fullTitle = TextView(ctx)
     private val fullSub = TextView(ctx)
     private val fullButtons = LinearLayout(ctx).apply { gravity = Gravity.CENTER }
+    // 6.0 (#50): the timeline of films and episodes in full screen (declared before the player is built)
+    private var seekRow: LinearLayout? = null
+    private val seekBar = android.widget.SeekBar(ctx)
+    private val seekNow = TextView(ctx)
+    private val seekLength = TextView(ctx)
+    private var seeking = false
     private val statusLine = TextView(ctx)
     private val panel = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
     private val panelHead = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -101,6 +107,24 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
         override fun run() { if (!isPlaying && page?.startsWith("vod") != true) render(); postDelayed(this, 60_000) }
     }
     private val hideOverlays = Runnable { fullOverlay.visibility = GONE; miniOverlay.visibility = GONE }
+    /** Updates the timeline once a second while the full-screen controls show a film or an episode. */
+    private val seekTick: Runnable = Runnable {
+        val row = seekRow ?: return@Runnable
+        val ex = player?.player
+        val vod = player?.channel?.key?.startsWith("vod:") == true
+        val d = try { ex?.duration ?: 0L } catch (_: Exception) { 0L }
+        val show = vod && mode == 2 && fullOverlay.visibility == VISIBLE && d > 0 && d != androidx.media3.common.C.TIME_UNSET
+        row.visibility = if (show) VISIBLE else GONE
+        if (!show) return@Runnable
+        if (!seeking) {
+            val pos = try { ex?.currentPosition ?: 0L } catch (_: Exception) { 0L }
+            seekBar.progress = ((pos * 1000) / d).toInt().coerceIn(0, 1000)
+            seekNow.text = clock(pos)
+        }
+        seekLength.text = clock(d)
+        postDelayed(seekTick, 1000)
+    }
+
 
     init {
         setBackgroundColor(BG)
@@ -848,9 +872,36 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
                 addView(fullSub.apply { textSize = 13f; setTextColor(0xFFC9CAD4.toInt()); maxLines = 2 })
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
         }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
-        fullOverlay.addView(HorizontalScrollView(c).apply {
-            isHorizontalScrollBarEnabled = false; isFillViewport = true
-            addView(fullButtons.apply { setPadding(dp(12), 0, dp(12), dp(16)) })
+        fullOverlay.addView(LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            // 6.0 (#50): films and episodes get a timeline to move to any point (drag), with the time and the length.
+            addView(LinearLayout(c).apply {
+                seekRow = this; gravity = Gravity.CENTER_VERTICAL; visibility = GONE
+                setPadding(dp(24), 0, dp(24), dp(4))
+                addView(seekNow.apply { textSize = 14f; setTextColor(Color.WHITE) })
+                addView(seekBar.apply {
+                    max = 1000
+                    setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(sb: android.widget.SeekBar, value: Int, fromUser: Boolean) {
+                            if (!fromUser) return
+                            val d = player?.player?.duration ?: return
+                            if (d > 0) seekNow.text = clock(d * value / 1000)
+                            showOverlay()
+                        }
+                        override fun onStartTrackingTouch(sb: android.widget.SeekBar) { seeking = true; showOverlay() }
+                        override fun onStopTrackingTouch(sb: android.widget.SeekBar) {
+                            seeking = false
+                            player?.player?.let { ex -> val d = ex.duration; if (d > 0) try { ex.seekTo(d * sb.progress / 1000) } catch (_: Exception) {} }
+                            showOverlay()
+                        }
+                    })
+                }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(12), 0, dp(12), 0) })
+                addView(seekLength.apply { textSize = 14f; setTextColor(0xFFC9CAD4.toInt()) })
+            }, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(HorizontalScrollView(c).apply {
+                isHorizontalScrollBarEnabled = false; isFillViewport = true
+                addView(fullButtons.apply { setPadding(dp(12), 0, dp(12), dp(16)) })
+            }, LinearLayout.LayoutParams(MATCH, WRAP))
         }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         videoBox.addView(fullOverlay, FrameLayout.LayoutParams(MATCH, MATCH))
 
@@ -1129,6 +1180,14 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
         fullOverlay.visibility = if (mode == 2) VISIBLE else GONE
         miniOverlay.visibility = if (mode == 1) VISIBLE else GONE
         removeCallbacks(hideOverlays); postDelayed(hideOverlays, 5000)
+        removeCallbacks(seekTick); seekTick.run()
+    }
+
+
+    /** 1:05:09 or 5:09. */
+    private fun clock(ms: Long): String {
+        val t = (ms / 1000).coerceAtLeast(0); val h = t / 3600; val m = (t % 3600) / 60; val sec = t % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
     }
 
     private fun showStatus(msg: String) {
