@@ -1,6 +1,6 @@
 # The Home Assistant button
 
-Wayside can show one button on the car's home and driving screens that calls a Home Assistant webhook. Use it for a garage
+Wayside can show one button on the car's home screen that calls a Home Assistant webhook. Use it for a garage
 door, a gate or anything else. The phone holds no Home Assistant sign-in, only this one address.
 
 1. In Home Assistant, create an automation with this YAML. Replace the webhook ID with a long random one, and the entity
@@ -24,7 +24,7 @@ mode: single
 max_exceeded: silent
 ```
 
-2. In Wayside on the phone, open *Settings > Home Assistant button* and enter
+2. In Wayside on the phone, tap *Garage or door* on the main screen and enter
    `https://your-home-assistant-address/api/webhook/your-id`.
 
 The first tap arms the button and the second one sends it. You can switch the second tap off.

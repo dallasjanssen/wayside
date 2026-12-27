@@ -8,17 +8,17 @@ Live TV, Jellyfin and your streaming services on the Android Auto screen, for wh
 ## What's in it
 
 - **Live TV** from your own M3U or Xtream playlists, with a guide, favorites and recording
+- **Cable TV import**: bring your Live TV logins, favorite channels, guide link and Jellyfin sign-in over from a Cable TV backup file
 - **My media**: your Jellyfin library, with a lighter version on mobile data
 - **A web browser** tile: search or type any address on the car screen
 - **Streaming services** as tiles that open each service's own website. Any site can be added, with its own location and privacy settings
+- **Page size buttons**: make web pages smaller or bigger on the car screen with **−** and **+**
 - **Continue watching**: your streaming sites and Jellyfin in one row
 - **A Home Assistant button** for a garage or door, parked or driving. See [docs/GARAGE.md](docs/GARAGE.md)
-- **Phone videos** and **music files** saved on your phone
-- **Audiobooks** from LibriVox, with the text following along
+- **Videos** saved on your phone, or added from Google Drive
 - **Phone screen** mirrored to the car
 
-Cockpits, the screensaver, the break timer and sports schedules are included but turned off. Turn them on in
-*Settings > Sections*.
+On the phone, one screen lists your sources and sites. Everything else is under **Settings**.
 
 ## Install
 

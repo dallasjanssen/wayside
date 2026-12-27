@@ -23,7 +23,7 @@ class MediaServersActivity : AppCompatActivity() {
         ui = PhoneUi(this)
         val page = ui.page()
         page.addView(ui.note(tr("Your own media server on the car: continue watching, films, series and music, played in Wayside's own player. ") +
-            "Films and series play while parked; music also while driving. Wayside keeps only the server address and a sign-in token on this phone, never your password."))
+            tr("Watch video only while parked or as a passenger. Wayside keeps only the server address and a sign-in token on this phone, never your password.")))
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(col, ui.lp(8))
         render()

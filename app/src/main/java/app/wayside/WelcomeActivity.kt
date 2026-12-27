@@ -119,7 +119,7 @@ class WelcomeActivity : AppCompatActivity() {
             if (fix != null) u.addRow(card, u.row(icon, item.title, item.detail, null, fix)) else u.addRow(card, u.row(icon, item.title, item.detail))
         }
         col.addView(card)
-        col.addView(u.note(tr("You can come back to this any time in Help & settings › Advanced settings and help › Setup check.")))
+        col.addView(u.note(tr("You can come back to this any time in Settings › Setup check and advanced.")))
         nav(col, next = { show(P_PERMS) })
     }
 
@@ -174,7 +174,7 @@ class WelcomeActivity : AppCompatActivity() {
 
     private fun safety() {
         val col = column(step(P_SAFETY), tr("Safe on the road"),
-            tr("Wayside keeps your eyes on the road. Nothing is locked away: every part works whenever you want it."))
+            tr("Wayside doesn't detect driving and hides nothing while the car is moving. Never watch video while driving."))
         val card = u.card()
         u.addRow(card, u.row(u.icon(res = R.drawable.ms_video, bg = 0xFF26304A.toInt()), tr("Live TV and your services"), tr("Always there when you want them.")))
         u.addRow(card, u.row(u.icon(res = R.drawable.ms_apps, bg = 0xFF26304A.toInt()), tr("On the phone"), tr("Set-up, sign-in and typing happen here.")))

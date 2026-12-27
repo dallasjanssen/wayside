@@ -49,7 +49,7 @@ class HelpActivity : AppCompatActivity() {
 
     /** The second page: technical settings, the setup check, questions and answers, diagnostics and backup. */
     private val faq by lazy { intent.getBooleanExtra("faq", false) }
-    /** 5.0: everything else moved to the Settings tab; this page is Advanced, or the questions and answers. */
+    /** 5.0: everything else moved to Settings; this page is Advanced, or the questions and answers. */
     private val advanced by lazy { !faq }
 
     /** Whether the phone is connected to Android Auto now (null = not known yet). */
@@ -72,9 +72,9 @@ class HelpActivity : AppCompatActivity() {
             "Sound but no picture?" to "Wayside draws with Android Auto's own screen, so it works on Android 15 and 16. If the screen stays black, open Wayside on the phone once, then reconnect the car.",
             "The notification access switch is grey" to "Android protects that setting for apps installed from outside a store (\"Controlled by restricted setting\"). Open Settings › Apps › Wayside › ⋮ › Allow restricted settings, then turn notification access on.",
             "A panel covers part of the car screen" to "On wide screens Android Auto can show a side panel (music, widgets) next to Wayside: Wayside moves beside it. Some cars show Android Auto in a window instead of the whole screen: that's the car's choice.",
-            "Web pages black on the car, but Wayside's buttons work" to "On some phones the screen behind the steering wheel takes what the web page needs. In Settings › Car screen, turn Screen behind the steering wheel off (or set \"Ask the car: off\"), turn off the moving background in Preferences, then reconnect the car.",
-            "The skip button jumps in the video instead of the next one" to "In Settings › Car screen › Next/previous buttons in videos, choose \"Next video\". It works on YouTube; other sites keep jumping 30 seconds.",
-            "A Live TV channel doesn't play" to "Playlists change often. If a source stops working, the next one takes over by itself; check them in Explore › IPTV playlists. Some channels only work in their own country.",
+            "Web pages black on the car, but Wayside's buttons work" to "On some phones the screen behind the steering wheel takes what the web page needs. In Settings › Fit the car screen, turn Screen behind the steering wheel off (or set \"Ask the car: off\"), turn off Moving background under What shows on the car, then reconnect the car.",
+            "The skip button jumps in the video instead of the next one" to "In Settings › Buttons in the car › Next/previous buttons in videos, choose \"Next video\". It works on YouTube; other sites keep jumping 30 seconds.",
+            "A Live TV channel doesn't play" to "Playlists change often. If a source stops working, the next one takes over by itself; check them under IPTV playlists on Wayside's main screen. Some channels only work in their own country.",
             "A streaming service doesn't play" to "Some services limit playback inside apps like Wayside. In Your services, tap the service › Reset sign-in, then sign in again.",
         ).forEach { (t, d) -> u.addRow(steps, u.row(null, tr(t), tr(d))) }
         page.addView(steps)
