@@ -46,22 +46,28 @@ cases=(
 PART=${PART:-0}; PARTS=${PARTS:-1}; mine=()
 for i in "${!cases[@]}"; do [ $((i % PARTS)) -eq "$PART" ] && mine+=("${cases[$i]}"); done
 cases=("${mine[@]}")
-# Waits until the app has reported on this one, 20 s at most.
-reported() { for _ in $(seq 1 40); do a logcat -d -s WaysideGrid:* | grep -q " $1: " && return; sleep 0.5; done; echo "No report from $1"; }
+# Opens the test screen and waits until the app has reported on it (20 s at most), then lets it close. A start that
+# Android dropped because the last one was still closing is tried once more; a crash still fails the check below.
+run() {
+  local what="$1"; shift
+  for try in 1 2; do
+    a shell am start -W -n "$PKG/app.wayside.CarSelfTestActivity" "$@" >/dev/null
+    for _ in $(seq 1 40); do a logcat -d -s WaysideGrid:* | grep -q " $what: " && { sleep 1; return; }; sleep 0.5; done
+    echo "No report from $what (try $try)"
+  done
+}
 for c in "${cases[@]}"; do
   set -- $c
   extra=()
   [ -n "${5:-}" ] && extra+=(--eia margins "$5")
   [ -n "${6:-}" ] && extra+=(--eia area "$6")
-  a shell am start -W -n "$PKG/app.wayside.CarSelfTestActivity" --es name "$1" --ei w "$2" --ei h "$3" --ei dpi "$4" "${extra[@]}" >/dev/null
-  reported "$1"
+  run "$1" --es name "$1" --ei w "$2" --ei h "$3" --ei dpi "$4" "${extra[@]}"
 done
 # Pictures of the main screens, to look at.
 scenes=""
 [ "$PART" -eq 0 ] && for s in "home 1280 720 160" "home-full 1280 720 160" "home-full-escape 1920 1080 240" "home-full-short 800 400 180" "home-full-tall 702 711 160" "music 1280 720 160" "clock 1280 720 160"; do
   set -- $s; scene=${1%-escape}; scene=${scene%-short}; scene=${scene%-tall}
-  a shell am start -W -n "$PKG/app.wayside.CarSelfTestActivity" --es name "$1" --es scene "$scene" --ei w "$2" --ei h "$3" --ei dpi "$4" >/dev/null
-  reported "scene-$1"; scenes="$scenes $1"
+  run "scene-$1" --es name "$1" --es scene "$scene" --ei w "$2" --ei h "$3" --ei dpi "$4"; scenes="$scenes $1"
 done
 a pull "/sdcard/Android/data/$PKG/files/grid/." grid/ >/dev/null 2>&1 || echo "::warning::No pictures"
 a logcat -d -s WaysideGrid:* | grep -oE "[^ ]+: (OK|FAIL).*" > grid/summary.txt

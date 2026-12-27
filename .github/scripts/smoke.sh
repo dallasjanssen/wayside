@@ -10,6 +10,8 @@ echo "Installing $APK"
 a install -r -g "$APK" || { echo "::error::Install failed"; exit 1; }
 a logcat -c
 fail=0
+# Waits for a line in the app's log, 60 s at most (the first start on a fresh emulator can be slow).
+logged() { for _ in $(seq 1 60); do a logcat -d -v raw -s "$1:*" | grep -q "$2" && return 0; sleep 1; done; return 1; }
 check() {
   local what="$1"
   sleep 8
@@ -35,14 +37,14 @@ check "a second start"
 a shell am force-stop "$PKG"
 a logcat -c
 a shell am start -n "$PKG/app.wayside.CarSelfTestActivity" >/dev/null
-sleep 7
+logged WaysideCarTest "OK\|FAIL"; sleep 2
 if a logcat -d -b crash | grep -q "$PKG"; then echo "::error::The car screen crashed while being built"; fail=1; fi
 if ! a logcat -d -s WaysideCarTest:I | grep -q "WaysideCarTest: OK"; then echo "::error::The car screen did not report OK"; a logcat -d -s WaysideCarTest:* | tail -20; fail=1; fi
 # "Fix with Shizuku" (Android 15+): run the app's own command with a computer's rights (what Shizuku gives), tap Update,
 # and check Android recorded both things Android Auto looks at.
 if [ "$(a shell getprop ro.build.version.sdk | tr -d '\r')" -ge 35 ]; then
   a shell input keyevent KEYCODE_WAKEUP; a shell wm dismiss-keyguard; a shell input keyevent KEYCODE_HOME
-  a shell am start -n "$PKG/app.wayside.CarSelfTestActivity" --ez installer true >/dev/null; sleep 6
+  a shell am start -n "$PKG/app.wayside.CarSelfTestActivity" --ez installer true >/dev/null; logged WaysideInstaller "^am start"
   cmd=$(a logcat -d -v raw -s WaysideInstaller:I | grep '^am start' | tail -1 | tr -d '\r')
   echo "Installer command: $cmd"
   a shell "$cmd"
