@@ -1061,5 +1061,18 @@
  "Select all %1$s": "Tümünü seç (%1$s)",
  "Deselect these %1$s": "Bunların seçimini kaldır (%1$s)",
  "%1$s chosen": "%1$s seçildi",
- "Wayside: car screen not ready, reconnect the phone": "Wayside: araç ekranı hazır değil, telefonu yeniden bağlayın"
+ "Wayside: car screen not ready, reconnect the phone": "Wayside: araç ekranı hazır değil, telefonu yeniden bağlayın",
+ "Import from Cable TV": "Cable TV'den içe aktar",
+ "Imported from Cable TV": "Cable TV'den içe aktarıldı",
+ "That Cable TV backup is a version Wayside can't read.": "Bu Cable TV yedeği Wayside'ın okuyamadığı bir sürümde.",
+ "That file isn't a Cable TV backup.": "Bu dosya bir Cable TV yedeği değil.",
+ "Couldn't read that file.": "Bu dosya okunamadı.",
+ "Playlists added: %1$s": "Eklenen oynatma listeleri: %1$s",
+ "Playlists already here: %1$s": "Zaten var olan oynatma listeleri: %1$s",
+ "Jellyfin sign-in added": "Jellyfin oturumu eklendi",
+ "Jellyfin sign-in already here": "Jellyfin oturumu zaten var",
+ "Favourite channels: %1$s. They are marked as their channels load.": "Favori kanallar: %1$s. Kanalları yüklendikçe işaretlenir.",
+ "The backup has no Live TV login or Jellyfin sign-in that Wayside can use.": "Yedekte Wayside'ın kullanabileceği bir canlı TV veya Jellyfin oturumu yok.",
+ "Stalker portal logins aren't supported and were skipped.": "Stalker portal girişleri desteklenmediği için atlandı.",
+ "Delete the backup file now: it holds your passwords in plain text.": "Yedek dosyasını şimdi silin: parolalarınız içinde düz metin olarak duruyor."
 }

@@ -1061,5 +1061,18 @@
  "Select all %1$s": "Alle auswählen (%1$s)",
  "Deselect these %1$s": "Diese abwählen (%1$s)",
  "%1$s chosen": "%1$s gewählt",
- "Wayside: car screen not ready, reconnect the phone": "Wayside: Das Autodisplay ist nicht bereit, verbinde das Handy erneut"
+ "Wayside: car screen not ready, reconnect the phone": "Wayside: Das Autodisplay ist nicht bereit, verbinde das Handy erneut",
+ "Import from Cable TV": "Aus Cable TV importieren",
+ "Imported from Cable TV": "Aus Cable TV importiert",
+ "That Cable TV backup is a version Wayside can't read.": "Diese Cable-TV-Sicherung hat eine Version, die Wayside nicht lesen kann.",
+ "That file isn't a Cable TV backup.": "Diese Datei ist keine Cable-TV-Sicherung.",
+ "Couldn't read that file.": "Die Datei konnte nicht gelesen werden.",
+ "Playlists added: %1$s": "Hinzugefügte Playlists: %1$s",
+ "Playlists already here: %1$s": "Bereits vorhandene Playlists: %1$s",
+ "Jellyfin sign-in added": "Jellyfin-Anmeldung hinzugefügt",
+ "Jellyfin sign-in already here": "Jellyfin-Anmeldung bereits vorhanden",
+ "Favourite channels: %1$s. They are marked as their channels load.": "Lieblingssender: %1$s. Sie werden markiert, sobald ihre Sender geladen sind.",
+ "The backup has no Live TV login or Jellyfin sign-in that Wayside can use.": "Die Sicherung enthält keine Live-TV- oder Jellyfin-Anmeldung, die Wayside nutzen kann.",
+ "Stalker portal logins aren't supported and were skipped.": "Stalker-Portal-Anmeldungen werden nicht unterstützt und wurden übersprungen.",
+ "Delete the backup file now: it holds your passwords in plain text.": "Lösche jetzt die Sicherungsdatei: Sie enthält deine Passwörter im Klartext."
 }

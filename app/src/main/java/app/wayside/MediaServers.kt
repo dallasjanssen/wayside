@@ -82,6 +82,14 @@ object MediaServers {
         throw IllegalStateException(tr("Couldn't reach the server. Check the address and that the phone can reach it (same Wi-Fi, or a public address).") + (last?.message?.let { "\n($it)" } ?: ""))
     }
 
+    /** Keeps a sign-in made elsewhere (the Cable TV import). False when that user on that server is already here. */
+    fun addSignedIn(c: Context, address: String, userId: String, token: String): Boolean {
+        val url = normalise(address)
+        if (all(c).any { it.url.removeSuffix("/jellyfin").equals(url.removeSuffix("/jellyfin"), true) && it.userId == userId }) return false
+        save(c, all(c) + Server(java.util.UUID.randomUUID().toString(), Uri.parse(url).host ?: url, url, userId, token, ""))
+        return true
+    }
+
     // ---- browsing ----
     data class Item(val id: String, val name: String, val type: String, val sub: String, val runTicks: Long, val posTicks: Long, val isFolder: Boolean, val mediaType: String, val imageTag: String?, val seriesName: String?)
 

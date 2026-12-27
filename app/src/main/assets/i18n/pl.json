@@ -1061,5 +1061,18 @@
  "Select all %1$s": "Zaznacz wszystkie (%1$s)",
  "Deselect these %1$s": "Odznacz te (%1$s)",
  "%1$s chosen": "Wybrano: %1$s",
- "Wayside: car screen not ready, reconnect the phone": "Wayside: ekran samochodu nie jest gotowy, podłącz telefon ponownie"
+ "Wayside: car screen not ready, reconnect the phone": "Wayside: ekran samochodu nie jest gotowy, podłącz telefon ponownie",
+ "Import from Cable TV": "Importuj z Cable TV",
+ "Imported from Cable TV": "Zaimportowano z Cable TV",
+ "That Cable TV backup is a version Wayside can't read.": "Ta kopia Cable TV ma wersję, której Wayside nie potrafi odczytać.",
+ "That file isn't a Cable TV backup.": "Ten plik nie jest kopią zapasową Cable TV.",
+ "Couldn't read that file.": "Nie udało się odczytać tego pliku.",
+ "Playlists added: %1$s": "Dodane playlisty: %1$s",
+ "Playlists already here: %1$s": "Playlisty już obecne: %1$s",
+ "Jellyfin sign-in added": "Dodano logowanie Jellyfin",
+ "Jellyfin sign-in already here": "Logowanie Jellyfin już istnieje",
+ "Favourite channels: %1$s. They are marked as their channels load.": "Ulubione kanały: %1$s. Zostaną oznaczone po wczytaniu kanałów.",
+ "The backup has no Live TV login or Jellyfin sign-in that Wayside can use.": "Kopia nie zawiera logowania do TV na żywo ani Jellyfin, którego Wayside mógłby użyć.",
+ "Stalker portal logins aren't supported and were skipped.": "Logowania przez portal Stalker nie są obsługiwane i zostały pominięte.",
+ "Delete the backup file now: it holds your passwords in plain text.": "Usuń teraz plik kopii: zawiera Twoje hasła zapisane otwartym tekstem."
 }

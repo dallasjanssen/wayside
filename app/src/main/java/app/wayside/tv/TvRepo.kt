@@ -152,6 +152,7 @@ object TvRepo {
         if (merged.isNotEmpty()) {
             channels = merged.values.toList()
             saveCache(c)
+            runCatching { CableTvImport.applyPending(c) }
             notifyChanged()
         }
         Logos.load(c)
