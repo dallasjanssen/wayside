@@ -129,3 +129,11 @@ jobs:
           generate_release_notes: true
           # Test versions (wayside-1.0.0-beta1) go out as pre-releases: only people with "Beta versions" on get them.
           prerelease: ${{ contains(github.ref_name, '-beta') }}
+
+      # Rebuilds dallasjanssen/fdroid right away. A failure here never fails the release.
+      - name: Update the F-Droid repo
+        if: ${{ !contains(github.ref_name, '-beta') }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.FDROID_TOKEN }}
+        run: gh workflow run publish.yml -R dallasjanssen/fdroid
