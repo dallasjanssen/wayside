@@ -28,7 +28,8 @@ import androidx.media3.ui.PlayerView
  * Tap one to play it full screen; Back returns to the list. Each video continues where you left it.
  */
 class VideosView(ctx: Context) : FrameLayout(ctx) {
-    class Video(val id: Long, val uri: Uri, val name: String, val durationMs: Long)
+    /** [durationMs] is 0 when not known: asking would download a file picked from Drive. */
+    class Video(val id: Long, val uri: Uri, val name: String, val durationMs: Long, val picked: Boolean = false)
 
     private val listBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(24)) }
     private val scroll = ScrollView(ctx).apply { addView(listBox) }
@@ -37,6 +38,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         setBackgroundColor(Color.BLACK)
         controllerShowTimeoutMs = 3000
         setShowNextButton(false); setShowPreviousButton(false)
+        setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS) // a file from Drive can take a while to arrive
     }
     private var playerOrNull: ExoPlayer? = null
     private val player: ExoPlayer
@@ -117,6 +119,9 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
                 // Watched to the end: next time it starts from the beginning.
                 if (state == Player.STATE_ENDED) prefs().edit().remove("pos_${v.id}").apply()
             }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (v.picked) android.widget.Toast.makeText(context, tr("Can't open this video. Check the connection, or add it again on the phone."), android.widget.Toast.LENGTH_LONG).show()
+            }
         }.also { p.addListener(it) }
     }
     private var endListener: Player.Listener? = null
@@ -152,9 +157,10 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         val g = ++renderGen // two quick opens must not both add their list (every video twice)
         listBox.removeAllViews()
         listBox.addView(text(tr("Phone videos"), 22f, bold = true))
-        if (!hasAccess(context)) {
+        val access = hasAccess(context)
+        if (!access) {
             listBox.addView(text(tr("On the phone, open Wayside › Phone videos on the car and tap Allow, so Wayside can show the videos saved on your phone."), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) })
-            return
+            if (PickedVideos.all(context).isEmpty()) return
         }
         val order = sort; val q = query
         Net.io.execute {
@@ -222,7 +228,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
         col.addView(text(v.name, 16f, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
         val pos = prefs().getLong("pos_${v.id}", 0L)
-        val sub = duration(v.durationMs) + if (pos > 5000) tr(" · continue from %1\$s", duration(pos)) else ""
+        val sub = (if (v.picked) tr("Added on the phone") else duration(v.durationMs)) + if (pos > 5000) tr(" · continue from %1\$s", duration(pos)) else ""
         col.addView(text(sub, 13f, 0xFFB3B9C4.toInt()))
         addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         setOnClickListener { play(v) }
@@ -254,6 +260,11 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
             (Build.VERSION.SDK_INT >= 34 && c.checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED") == PackageManager.PERMISSION_GRANTED)
 
         fun load(c: Context, sort: String = "new", query: String = ""): List<Video> {
+            val added = PickedVideos.all(c).filter { it.name.contains(query, ignoreCase = true) }
+                .map { Video(PickedVideos.id(it.uri.toString()), it.uri, it.name, 0, picked = true) }
+            // Added videos come first; by name, they are sorted in with the rest.
+            fun joined(phone: List<Video>) = if (sort == "name") (added + phone).sortedBy { it.name.lowercase() } else added + phone
+            if (!hasAccess(c)) return joined(emptyList())
             val out = ArrayList<Video>()
             val coll = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
             val cols = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION)
@@ -276,7 +287,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
                     }
                 }
             } catch (e: Exception) {}
-            return out
+            return joined(out)
         }
     }
 }

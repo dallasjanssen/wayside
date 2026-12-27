@@ -28,10 +28,7 @@ class PhoneTabs(private val a: Activity, private val u: PhoneUi, private val rer
             Family.WATCH to listOf(
                 Entry("x:streaming", tr("Streaming services"), tr("Sign in once, send a service to the car"), R.drawable.ms_video) { go(StreamingActivity::class.java) },
                 Entry("b:media", tr("My media"), "Your Jellyfin library", R.drawable.ms_folder) { go(MediaServersActivity::class.java) },
-                Entry("b:videos", tr("Phone videos"), tr("The videos saved on this phone, on the car"), R.drawable.ms_video) {
-                    if (VideosView.hasAccess(a)) android.widget.Toast.makeText(a, tr("On · the Phone videos tile plays the videos saved on this phone"), android.widget.Toast.LENGTH_LONG).show()
-                    else a.startActivity(android.content.Intent(a, WelcomeActivity::class.java).putExtra(WelcomeActivity.EXTRA_PAGE, WelcomeActivity.P_PERMS))
-                },
+                Entry("b:videos", tr("Phone videos"), tr("Videos on this phone and in Google Drive, on the car"), R.drawable.ms_video) { go(PickedVideosActivity::class.java) },
             ),
             Family.LISTEN to listOf(
                 Entry("b:music", tr("My music"), tr("Songs from folders you pick on this phone"), R.drawable.ms_music) { go(MusicActivity::class.java) },

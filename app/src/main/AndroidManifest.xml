@@ -189,6 +189,7 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
         <activity android:name=".WelcomeActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".MusicActivity" android:exported="false" />
+        <activity android:name=".PickedVideosActivity" android:exported="false" />
         <activity android:name=".PauseActivity" android:exported="false" />
         <activity android:name=".StreamingActivity" android:exported="false" />
         <receiver android:name=".PauseAlarm" android:exported="false" />

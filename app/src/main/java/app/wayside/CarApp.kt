@@ -387,7 +387,7 @@ class SimpleVideosScreen(carContext: CarContext) : Screen(carContext) {
     init {
         val app = carContext.applicationContext
         Net.io.execute {
-            val v = if (VideosView.hasAccess(app)) VideosView.load(app) else emptyList()
+            val v = VideosView.load(app)
             Net.main.post { if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.CREATED)) { videos = v; invalidate() } }
         }
     }
