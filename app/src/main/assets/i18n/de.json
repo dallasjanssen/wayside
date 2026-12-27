@@ -751,5 +751,18 @@
  "Settings, services, tiles, TV sources, in one file. Sign-ins aren't included; on another phone, add your Google Drive videos again.": "Einstellungen, Dienste, Kacheln und TV-Quellen in einer Datei. Anmeldungen sind nicht enthalten; füge auf einem anderen Handy deine Google-Drive-Videos erneut hinzu.",
  "Shows your navigation app's next turn on the screen behind the steering wheel. Android calls this notification access.": "Zeigt den nächsten Abbiegehinweis deiner Navi-App auf dem Display hinter dem Lenkrad. Android nennt das Benachrichtigungszugriff.",
  "Tap to allow “notification access”, so Wayside can show your navigation app's next turn behind the steering wheel": "Tippe, um den „Benachrichtigungszugriff“ zu erlauben, damit Wayside den nächsten Abbiegehinweis deiner Navi-App hinter dem Lenkrad zeigen kann",
- "What plays in Wayside on Android Auto's media card, next to Waze or Maps. Reconnect the car after switching.": "Was in Wayside läuft, auf der Medienkarte von Android Auto neben Waze oder Maps. Verbinde das Auto nach dem Umschalten neu."
+ "What plays in Wayside on Android Auto's media card, next to Waze or Maps. Reconnect the car after switching.": "Was in Wayside läuft, auf der Medienkarte von Android Auto neben Waze oder Maps. Verbinde das Auto nach dem Umschalten neu.",
+ "Import from Cable TV": "Aus Cable TV importieren",
+ "Imported from Cable TV": "Aus Cable TV importiert",
+ "That Cable TV backup is a version Wayside can't read.": "Diese Cable-TV-Sicherung hat eine Version, die Wayside nicht lesen kann.",
+ "That file isn't a Cable TV backup.": "Diese Datei ist keine Cable-TV-Sicherung.",
+ "Couldn't read that file.": "Die Datei konnte nicht gelesen werden.",
+ "Playlists added: %1$s": "Hinzugefügte Playlists: %1$s",
+ "Playlists already here: %1$s": "Bereits vorhandene Playlists: %1$s",
+ "Jellyfin sign-in added": "Jellyfin-Anmeldung hinzugefügt",
+ "Jellyfin sign-in already here": "Jellyfin-Anmeldung bereits vorhanden",
+ "Favourite channels: %1$s. They are marked as their channels load.": "Lieblingssender: %1$s. Sie werden markiert, sobald ihre Sender geladen sind.",
+ "The backup has no Live TV login or Jellyfin sign-in that Wayside can use.": "Die Sicherung enthält keine Live-TV- oder Jellyfin-Anmeldung, die Wayside nutzen kann.",
+ "Stalker portal logins aren't supported and were skipped.": "Stalker-Portal-Anmeldungen werden nicht unterstützt und wurden übersprungen.",
+ "Delete the backup file now: it holds your passwords in plain text.": "Lösche jetzt die Sicherungsdatei: Sie enthält deine Passwörter im Klartext."
 }

@@ -751,5 +751,18 @@
  "Settings, services, tiles, TV sources, in one file. Sign-ins aren't included; on another phone, add your Google Drive videos again.": "الإعدادات والخدمات والمربعات ومصادر التلفزيون في ملف واحد. لا يشمل بيانات تسجيل الدخول؛ على هاتف آخر أضف فيديوهات Google Drive من جديد.",
  "Shows your navigation app's next turn on the screen behind the steering wheel. Android calls this notification access.": "يعرض الانعطاف التالي من تطبيق الملاحة على الشاشة خلف المقود. يسمي Android هذا «الوصول إلى الإشعارات».",
  "Tap to allow “notification access”, so Wayside can show your navigation app's next turn behind the steering wheel": "انقر للسماح بـ«الوصول إلى الإشعارات» كي يعرض Wayside خلف المقود الانعطاف التالي من تطبيق الملاحة",
- "What plays in Wayside on Android Auto's media card, next to Waze or Maps. Reconnect the car after switching.": "ما يُشغَّل في Wayside على بطاقة الوسائط في Android Auto بجانب Waze أو الخرائط. أعد توصيل السيارة بعد التبديل."
+ "What plays in Wayside on Android Auto's media card, next to Waze or Maps. Reconnect the car after switching.": "ما يُشغَّل في Wayside على بطاقة الوسائط في Android Auto بجانب Waze أو الخرائط. أعد توصيل السيارة بعد التبديل.",
+ "Import from Cable TV": "استيراد من Cable TV",
+ "Imported from Cable TV": "تم الاستيراد من Cable TV",
+ "That Cable TV backup is a version Wayside can't read.": "نسخة Cable TV الاحتياطية هذه إصدار لا يستطيع Wayside قراءته.",
+ "That file isn't a Cable TV backup.": "هذا الملف ليس نسخة احتياطية من Cable TV.",
+ "Couldn't read that file.": "تعذرت قراءة هذا الملف.",
+ "Playlists added: %1$s": "قوائم التشغيل المضافة: %1$s",
+ "Playlists already here: %1$s": "قوائم التشغيل الموجودة مسبقًا: %1$s",
+ "Jellyfin sign-in added": "تمت إضافة تسجيل دخول Jellyfin",
+ "Jellyfin sign-in already here": "تسجيل دخول Jellyfin موجود مسبقًا",
+ "Favourite channels: %1$s. They are marked as their channels load.": "القنوات المفضلة: %1$s. تُعلَّم عند تحميل قنواتها.",
+ "The backup has no Live TV login or Jellyfin sign-in that Wayside can use.": "لا تحتوي النسخة الاحتياطية على تسجيل دخول للبث المباشر أو Jellyfin يمكن لـ Wayside استخدامه.",
+ "Stalker portal logins aren't supported and were skipped.": "تسجيلات دخول بوابة Stalker غير مدعومة وتم تخطيها.",
+ "Delete the backup file now: it holds your passwords in plain text.": "احذف ملف النسخة الاحتياطية الآن: فهو يحتوي على كلمات مرورك بنص عادي."
 }

@@ -751,5 +751,18 @@
  "Settings, services, tiles, TV sources, in one file. Sign-ins aren't included; on another phone, add your Google Drive videos again.": "Ayarlar, hizmetler, döşemeler ve TV kaynakları tek dosyada. Oturum bilgileri dahil değildir; başka bir telefonda Google Drive videolarınızı yeniden ekleyin.",
  "Shows your navigation app's next turn on the screen behind the steering wheel. Android calls this notification access.": "Navigasyon uygulamanızın sıradaki dönüşünü direksiyon arkasındaki ekranda gösterir. Android buna bildirim erişimi der.",
  "Tap to allow “notification access”, so Wayside can show your navigation app's next turn behind the steering wheel": "Wayside’ın navigasyon uygulamanızın sıradaki dönüşünü direksiyon arkasında gösterebilmesi için dokunup “bildirim erişimi”ne izin verin",
- "What plays in Wayside on Android Auto's media card, next to Waze or Maps. Reconnect the car after switching.": "Wayside’da çalan içerik, Android Auto’nun medya kartında, Waze veya Haritalar’ın yanında. Değiştirdikten sonra arabayı yeniden bağlayın."
+ "What plays in Wayside on Android Auto's media card, next to Waze or Maps. Reconnect the car after switching.": "Wayside’da çalan içerik, Android Auto’nun medya kartında, Waze veya Haritalar’ın yanında. Değiştirdikten sonra arabayı yeniden bağlayın.",
+ "Import from Cable TV": "Cable TV'den içe aktar",
+ "Imported from Cable TV": "Cable TV'den içe aktarıldı",
+ "That Cable TV backup is a version Wayside can't read.": "Bu Cable TV yedeği Wayside'ın okuyamadığı bir sürümde.",
+ "That file isn't a Cable TV backup.": "Bu dosya bir Cable TV yedeği değil.",
+ "Couldn't read that file.": "Bu dosya okunamadı.",
+ "Playlists added: %1$s": "Eklenen oynatma listeleri: %1$s",
+ "Playlists already here: %1$s": "Zaten var olan oynatma listeleri: %1$s",
+ "Jellyfin sign-in added": "Jellyfin oturumu eklendi",
+ "Jellyfin sign-in already here": "Jellyfin oturumu zaten var",
+ "Favourite channels: %1$s. They are marked as their channels load.": "Favori kanallar: %1$s. Kanalları yüklendikçe işaretlenir.",
+ "The backup has no Live TV login or Jellyfin sign-in that Wayside can use.": "Yedekte Wayside'ın kullanabileceği bir canlı TV veya Jellyfin oturumu yok.",
+ "Stalker portal logins aren't supported and were skipped.": "Stalker portal girişleri desteklenmediği için atlandı.",
+ "Delete the backup file now: it holds your passwords in plain text.": "Yedek dosyasını şimdi silin: parolalarınız içinde düz metin olarak duruyor."
 }

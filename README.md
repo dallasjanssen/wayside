@@ -2,9 +2,8 @@
 
 Live TV, Jellyfin and your streaming services on the Android Auto screen, for when you're parked.
 
-> **Parked use only.** Video and web pages are hidden while the car is moving and the sound keeps playing. This relies
-> on the car sharing its speed with Android Auto, or on the phone's GPS. If neither gives a speed, the app can only warn
-> you. Never watch video while driving.
+> **For parked or passenger use only.** Wayside does not detect driving and does not hide anything while the car is
+> moving. Never watch video while driving.
 
 ## What's in it
 

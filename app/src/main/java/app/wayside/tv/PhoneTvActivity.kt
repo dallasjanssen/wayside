@@ -27,6 +27,7 @@ class PhoneTvActivity : AppCompatActivity() {
     private lateinit var list: LinearLayout
     private lateinit var ui: app.wayside.PhoneUi
     private val refreshListener: () -> Unit = { render() }
+    private val cableTvPicker = CableTvImport.picker(this) { render() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,6 +109,8 @@ class PhoneTvActivity : AppCompatActivity() {
         }
         list.addView(u.space(14))
         list.addView(u.bigButton(tr("+  Add a playlist")) { addSourceDialog() })
+        list.addView(u.space(10))
+        list.addView(u.bigButton(tr("Import from Cable TV"), P.BLUE, filled = false) { cableTvPicker.launch(arrayOf("*/*")) })
         list.addView(u.space(10))
         list.addView(u.bigButton(if (TvRepo.loading) tr("Updating…") else tr("↻  Check playlists & reload channels"), P.BLUE, filled = false) {
             TvRepo.refresh(this); toast(tr("Updating channels, logos and guide…"))

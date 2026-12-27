@@ -39,7 +39,7 @@ class MediaServersActivity : AppCompatActivity() {
         val list = MediaServers.all(this)
         if (list.isEmpty()) u.addRow(card, u.row(u.icon(emoji = "🎬"), tr("No servers yet"), "Add your Jellyfin server below"))
         list.forEach { s ->
-            u.addRow(card, u.row(u.icon(emoji = "🟣"), s.name, "${s.user} · ${s.url}", null,
+            u.addRow(card, u.row(u.icon(emoji = "🟣"), s.name, if (s.user.isBlank()) s.url else "${s.user} · ${s.url}", null,
                 u.pill(tr("Remove"), PhoneUi.RED) { MediaServers.remove(this, s.id); render() }))
         }
         col.addView(card)

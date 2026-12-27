@@ -751,5 +751,18 @@
  "Settings, services, tiles, TV sources, in one file. Sign-ins aren't included; on another phone, add your Google Drive videos again.": "设置、服务、磁贴和电视源都在一个文件中。不包含登录信息；换手机后请重新添加 Google 云端硬盘视频。",
  "Shows your navigation app's next turn on the screen behind the steering wheel. Android calls this notification access.": "在方向盘后方的屏幕上显示导航应用的下一个转向。Android 称之为“通知使用权”。",
  "Tap to allow “notification access”, so Wayside can show your navigation app's next turn behind the steering wheel": "点按以授予“通知使用权”，让 Wayside 在方向盘后方显示导航应用的下一个转向",
- "What plays in Wayside on Android Auto's media card, next to Waze or Maps. Reconnect the car after switching.": "Wayside 正在播放的内容会显示在 Android Auto 的媒体卡片上，与 Waze 或地图并排。切换后请重新连接汽车。"
+ "What plays in Wayside on Android Auto's media card, next to Waze or Maps. Reconnect the car after switching.": "Wayside 正在播放的内容会显示在 Android Auto 的媒体卡片上，与 Waze 或地图并排。切换后请重新连接汽车。",
+ "Import from Cable TV": "从 Cable TV 导入",
+ "Imported from Cable TV": "已从 Cable TV 导入",
+ "That Cable TV backup is a version Wayside can't read.": "Wayside 无法读取此版本的 Cable TV 备份。",
+ "That file isn't a Cable TV backup.": "该文件不是 Cable TV 备份。",
+ "Couldn't read that file.": "无法读取该文件。",
+ "Playlists added: %1$s": "已添加的播放列表：%1$s",
+ "Playlists already here: %1$s": "已存在的播放列表：%1$s",
+ "Jellyfin sign-in added": "已添加 Jellyfin 登录",
+ "Jellyfin sign-in already here": "Jellyfin 登录已存在",
+ "Favourite channels: %1$s. They are marked as their channels load.": "收藏频道：%1$s。频道加载后会自动标记。",
+ "The backup has no Live TV login or Jellyfin sign-in that Wayside can use.": "备份中没有 Wayside 可用的直播电视登录或 Jellyfin 登录。",
+ "Stalker portal logins aren't supported and were skipped.": "不支持 Stalker 门户登录，已跳过。",
+ "Delete the backup file now: it holds your passwords in plain text.": "请立即删除备份文件：其中以明文保存了您的密码。"
 }
