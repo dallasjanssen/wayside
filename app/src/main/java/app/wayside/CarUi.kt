@@ -30,7 +30,7 @@ import java.util.Locale
 class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayout(ctx) {
 
     /** The page on the car screen. Replaced by a fresh one if Android ends the web engine (see [webGone]). */
-    var web: WebView = WebView(ctx)
+    var web: PageWebView = PageWebView(ctx)
         private set
     private val tv = app.wayside.tv.TvView(ctx) { url, desk -> open(url, desk) }.apply { visibility = GONE }
     private val home = ScrollView(ctx)
@@ -64,11 +64,12 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
      */
     private val webBar = LinearLayout(ctx)
     private val webBarTitle = TextView(ctx)
+    private val pageZoomLabel = TextView(ctx)
     private val signInOnPhone = TextView(ctx)
     /** The page in front zooms by itself (a map), so the car's pinch is passed on as two fingers. */
     var pageOwnsPinch = false; private set
     /** Where the page is on the car screen. */
-    fun webBox(): android.graphics.Rect { val l = IntArray(2); web.getLocationInWindow(l); return android.graphics.Rect(l[0], l[1], l[0] + web.width, l[1] + web.height) }
+    fun webBox(): android.graphics.Rect { val l = IntArray(2); web.getLocationInWindow(l); return android.graphics.Rect(l[0], l[1], l[0] + (web.width * web.zoom).toInt(), l[1] + (web.height * web.zoom).toInt()) }
 
     /** Every 3 s while a service's page is in front: does it show a password box? Then offer to sign in on the phone. */
     private val signInWatch = object : Runnable {
@@ -141,6 +142,14 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
                 setPadding(dp(16), dp(6), dp(16), dp(6))
                 setOnClickListener { openSignInOnPhone() }
             }, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(10) })
+            // Page size: smaller shows more of a site (its video controls), bigger is easier to read. Tap the number for automatic.
+            addView(zoomButton("−", tr("Smaller page")) { stepPageZoom(bigger = false) }, LinearLayout.LayoutParams(dp(44), dp(40)).apply { leftMargin = dp(10) })
+            addView(pageZoomLabel.apply {
+                setTextColor(0xFFB3B9C4.toInt()); textSize = 14f; gravity = Gravity.CENTER
+                contentDescription = tr("Automatic page size")
+                setOnClickListener { setPageZoom(0) }
+            }, LinearLayout.LayoutParams(dp(52), dp(40)))
+            addView(zoomButton("+", tr("Bigger page")) { stepPageZoom(bigger = true) }, LinearLayout.LayoutParams(dp(44), dp(40)))
             // Space on the right is left empty on purpose: that's where Android Auto's button sits.
             addView(View(ctx), LinearLayout.LayoutParams(dp(90), 1))
         }
@@ -176,6 +185,31 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         WatchStore.onChange = watchListener
     }
 
+    // ---- page size: web pages are shrunk on short car screens, by the user's − and + or automatically (core.PageZoom) ----
+
+    private fun zoomButton(sign: String, label: String, tap: () -> Unit) = TextView(context).apply {
+        text = sign; textSize = 22f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+        contentDescription = label
+        setOnClickListener { tap() }
+    }
+
+    private fun pageZoomPercent(): Int = Prefs.sp(context).getInt("page_size", 0).takeIf { it > 0 }
+        ?: app.wayside.core.PageZoom.auto((height - paddingTop - paddingBottom) / resources.displayMetrics.density - WEB_BAR_DP)
+
+    private fun stepPageZoom(bigger: Boolean) = setPageZoom(app.wayside.core.PageZoom.step(pageZoomPercent(), bigger))
+
+    /** [percent] 0 = automatic. */
+    private fun setPageZoom(percent: Int) {
+        Prefs.sp(context).edit().putInt("page_size", percent).apply()
+        applyPageZoom()
+    }
+
+    private fun applyPageZoom() {
+        val percent = pageZoomPercent()
+        pageZoomLabel.text = "$percent%"
+        web.zoom = if (webFull) 1f else percent / 100f // a filled video has the screen to itself: no need to scale it
+    }
+
     private fun setupWeb(w: WebView) {
         WebSetup.configure(w, context.applicationContext)
         w.addJavascriptInterface(CarKeys, "WaysideCarKeys") // tapping a text box opens the car keyboard
@@ -190,11 +224,12 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
      */
     private fun webGone(url: String?) {
         exitFullscreen()
-        val n = WebView(context)
+        val n = PageWebView(context)
         setupWeb(n)
         WebSetup.setDesktop(n, desktop)
         n.visibility = if (home.visibility == VISIBLE) GONE else VISIBLE
         web = n
+        applyPageZoom()
         addView(n, 0, FrameLayout.LayoutParams(MATCH, MATCH).apply { leftMargin = dp(SIDEBAR_DP); topMargin = dp(WEB_BAR_DP) })
         if (url != null && url != "about:blank") {
             WebSetup.load(n, url)
@@ -243,7 +278,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w != lastWidth) { lastWidth = w; post { rebuildHome() } }
-        post { applySplit() }
+        post { applySplit(); applyPageZoom() }
     }
 
     // ---------- knob navigation (see CarFocus) ----------
@@ -562,6 +597,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         post { applySplit() }
         if (on == webFull) return
         webFull = on
+        applyPageZoom()
         if (!on) web.evaluateJavascript(Js.fillVideo("off", fillPos(), ""), null)
         (web.layoutParams as? FrameLayout.LayoutParams)?.let { it.leftMargin = if (on) 0 else dp(SIDEBAR_DP); it.topMargin = if (on) 0 else dp(WEB_BAR_DP); it.rightMargin = 0; it.bottomMargin = 0; web.layoutParams = it }
         sidebar.visibility = if (on) GONE else VISIBLE

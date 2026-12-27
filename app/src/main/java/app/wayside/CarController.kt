@@ -434,7 +434,7 @@ object CarController {
             val now = SystemClock.uptimeMillis()
             if (now - lastWake > 2500) {
                 val loc = IntArray(2); u.web.getLocationInWindow(loc)
-                val fx = (x - loc[0]) / u.web.width; val fy = (y - loc[1]) / u.web.height
+                val fx = (x - loc[0]) / (u.web.width * u.web.zoom); val fy = (y - loc[1]) / (u.web.height * u.web.zoom)
                 if (fx in 0f..1f && fy in 0f..1f) {
                     u.web.evaluateJavascript(Js.onPlayingVideo(fx, fy)) { r ->
                         if (r == "true") { lastWake = SystemClock.uptimeMillis(); finishDrag(); anchorX = x; anchorY = y; tapRipple(x, y) } else realTap(x, y)

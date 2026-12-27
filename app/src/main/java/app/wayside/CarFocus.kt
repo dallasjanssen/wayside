@@ -64,7 +64,7 @@ object CarFocus {
             u.web.evaluateJavascript("window.__lbNav?JSON.stringify(window.__lbNav.target()):null") { r ->
                 val a = parseArray(r) ?: return@evaluateJavascript
                 val loc = IntArray(2); u.web.getLocationInWindow(loc)
-                val scale = if (a.optDouble(2, 0.0) > 0) u.web.width / a.getDouble(2) else 1.0
+                val scale = if (a.optDouble(2, 0.0) > 0) u.web.width * u.web.zoom / a.getDouble(2) else 1.0
                 CarController.tapAt((loc[0] + a.getDouble(0) * scale).toFloat(), (loc[1] + a.getDouble(1) * scale).toFloat())
             }
             return
