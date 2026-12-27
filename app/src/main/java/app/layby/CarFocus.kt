@@ -215,7 +215,7 @@ object CarFocus {
             removeRing()
             GradientDrawable().apply {
                 setColor(0x00000000)
-                setStroke((host.resources.displayMetrics.density * 3).toInt(), 0xFF4FC3F7.toInt())
+                setStroke((host.resources.displayMetrics.density * 3).toInt(), 0xFFFFFFFF.toInt())
                 cornerRadius = host.resources.displayMetrics.density * 12
             }.also { host.overlay.add(it); ring = it; ringHost = host }
         }

@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.CarHub" parent="Theme.AppCompat.DayNight.DarkActionBar" />
+    <style name="Theme.CarHub" parent="Theme.AppCompat">
+        <item name="android:textViewStyle">@style/WaysideTextView</item>
+        <item name="colorPrimary">@color/bar</item>
+        <item name="colorPrimaryDark">@color/bar</item>
+        <item name="colorAccent">#FFF6A723</item>
+    </style>
     <style name="Theme.CarHub.Car" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:textViewStyle">@style/WaysideTextView</item>
+        <item name="colorPrimary">@color/bar</item>
+        <item name="colorPrimaryDark">@color/bar</item>
+        <item name="colorAccent">#FFF6A723</item>
         <item name="android:windowFullscreen">true</item>
     </style>
 </resources>

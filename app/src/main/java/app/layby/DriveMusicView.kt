@@ -81,7 +81,7 @@ class DriveMusicView(ctx: Context, private val ui: CarUi) : FrameLayout(ctx) {
         addView(veil, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(player, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(libraryScroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(message.apply { textSize = 16f; setTextColor(0xFFB8B8C8.toInt()); gravity = Gravity.CENTER; visibility = GONE; setPadding(dp(24), 0, dp(24), 0) },
+        addView(message.apply { textSize = 16f; setTextColor(0xFFB3B9C4.toInt()); gravity = Gravity.CENTER; visibility = GONE; setPadding(dp(24), 0, dp(24), 0) },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
@@ -108,8 +108,8 @@ class DriveMusicView(ctx: Context, private val ui: CarUi) : FrameLayout(ctx) {
     }
 
     private fun pill(t: String, onClick: () -> Unit) = TextView(context).apply {
-        text = t; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-        background = rounded(0xFF2E3242.toInt(), 999); setPadding(dp(14), dp(8), dp(14), dp(8))
+        text = t; textSize = 14f; setTextColor(Color.WHITE); typeface = Fonts.bold
+        background = rounded(0xFF20242C.toInt(), 999); setPadding(dp(14), dp(8), dp(14), dp(8))
         setOnClickListener { onClick() }
     }
 
@@ -118,13 +118,13 @@ class DriveMusicView(ctx: Context, private val ui: CarUi) : FrameLayout(ctx) {
         player.setPadding(dp(24), dp(12), dp(24), dp(12))
         player.addView(art, LinearLayout.LayoutParams(dp(200), dp(200)).apply { rightMargin = dp(32) })
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(source.apply { textSize = 12f; setTextColor(0xFF9C9EAD.toInt()); maxLines = 1 })
-        col.addView(title.apply { textSize = 22f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        col.addView(source.apply { textSize = 12f; setTextColor(0xFFB3B9C4.toInt()); maxLines = 1 })
+        col.addView(title.apply { textSize = 22f; setTextColor(Color.WHITE); typeface = Fonts.bold; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         col.addView(artist.apply { textSize = 15f; setTextColor(0xFFCCCCDD.toInt()); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         // Progress: a bar you can drag (when the app allows it) with the times either side.
         col.addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(timeL.apply { textSize = 12f; setTextColor(0xFF9C9EAD.toInt()) })
+            addView(timeL.apply { textSize = 12f; setTextColor(0xFFB3B9C4.toInt()) })
             addView(seek.apply {
                 max = 1000
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -138,7 +138,7 @@ class DriveMusicView(ctx: Context, private val ui: CarUi) : FrameLayout(ctx) {
                     }
                 })
             }, LinearLayout.LayoutParams(dp(380), LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(timeR.apply { textSize = 12f; setTextColor(0xFF9C9EAD.toInt()) })
+            addView(timeR.apply { textSize = 12f; setTextColor(0xFFB3B9C4.toInt()) })
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         // Buttons: previous, play/pause, next, then the app's own (shuffle, repeat, like…), library and "Open in".
         col.addView(LinearLayout(context).apply {
@@ -146,7 +146,7 @@ class DriveMusicView(ctx: Context, private val ui: CarUi) : FrameLayout(ctx) {
             addView(icon(R.drawable.ms_prev, 56) { prev() })
             addView(playBtn.apply {
                 setImageResource(R.drawable.ms_play); scaleType = ImageView.ScaleType.CENTER_INSIDE
-                setPadding(dp(14), dp(14), dp(14), dp(14)); background = rounded(0xFF1DB954.toInt(), 999); setColorFilter(Color.BLACK)
+                setPadding(dp(14), dp(14), dp(14), dp(14)); background = rounded(0xFFFFFFFF.toInt(), 999); setColorFilter(Color.BLACK)
                 setOnClickListener { playPause() }
             }, LinearLayout.LayoutParams(dp(68), dp(68)).apply { setMargins(dp(6), 0, dp(6), 0) })
             addView(icon(R.drawable.ms_next, 56) { next() })
@@ -154,12 +154,12 @@ class DriveMusicView(ctx: Context, private val ui: CarUi) : FrameLayout(ctx) {
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         col.addView(LinearLayout(context).apply {
             addView(libraryBtn.apply {
-                text = tr("Playlists and library"); textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+                text = tr("Playlists and library"); textSize = 14f; setTextColor(Color.WHITE); typeface = Fonts.bold
                 background = rounded(glass, 999); setPadding(dp(16), dp(9), dp(16), dp(9))
                 setOnClickListener { openLibrary() }
             })
             addView(openBtn.apply {
-                textSize = 13f; setTextColor(0xFFB8B8C8.toInt()); setPadding(dp(14), dp(8), dp(14), dp(8))
+                textSize = 13f; setTextColor(0xFFB3B9C4.toInt()); setPadding(dp(14), dp(8), dp(14), dp(8))
                 setOnClickListener { controller?.packageName?.let { CarController.openMusicApp(it) } }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(8) })
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })

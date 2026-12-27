@@ -47,8 +47,8 @@ class PauseView(ctx: Context) : FrameLayout(ctx) {
         addView(shade, LayoutParams(MATCH, MATCH))
         val row = LinearLayout(ctx)
         leftCol.setPadding(dp(20), dp(14), dp(12), dp(12))
-        title.apply { textSize = 18f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFFFFC46B.toInt()) }
-        clock.apply { textSize = 60f; setTypeface(Typeface.DEFAULT_BOLD); setTextColor(Color.WHITE); includeFontPadding = false }
+        title.apply { textSize = 18f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFFF6A723.toInt()) }
+        clock.apply { textSize = 60f; setTypeface(Fonts.bold); setTextColor(Color.WHITE); includeFontPadding = false }
         leftCol.addView(title)
         leftCol.addView(clock, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
         leftCol.addView(timerRow, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(8) })
@@ -205,12 +205,12 @@ class PauseView(ctx: Context) : FrameLayout(ctx) {
         }
     }
 
-    private fun head(t: String) = label(t, 13f, bold = true, color = 0xFFFFC46B.toInt()).apply { setPadding(0, dp(12), 0, dp(6)) }
+    private fun head(t: String) = label(t, 13f, bold = true, color = 0xFFF6A723.toInt()).apply { setPadding(0, dp(12), 0, dp(6)) }
     private fun space(w: Int = 8) = View(context).apply { layoutParams = LinearLayout.LayoutParams(dp(w), 1) }
     private fun chip(t: String, on: Boolean, small: Boolean = false, onClick: () -> Unit) = TextView(context).apply {
         text = t; textSize = if (small) 14f else 16f; setTypeface(typeface, Typeface.BOLD)
         setTextColor(if (on) Color.BLACK else Color.WHITE)
-        background = rounded(if (on) 0xFFFFC46B.toInt() else 0x33FFFFFF, 999)
+        background = rounded(if (on) 0xFFF6A723.toInt() else 0x33FFFFFF, 999)
         setPadding(dp(if (small) 12 else 16), dp(if (small) 7 else 11), dp(if (small) 12 else 16), dp(if (small) 7 else 11))
         setOnClickListener { onClick() }
     }

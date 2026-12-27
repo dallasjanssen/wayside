@@ -84,6 +84,7 @@ object WatchStore {
     /** Called from the page every 15 s while something is playing. Keeps one entry per platform. */
     fun report(c: Context, url: String, rawTitle: String, subtitle: String, art: String, position: Int, duration: Int) {
         val site = Sites.forUrl(c, url) ?: return
+        if (site.discreet) return
         if (synchronized(lock) { key(url) in removed }) return // cleared while still open: stays cleared
         val title = cleanTitle(rawTitle, site.name).ifBlank { cleanTitle(subtitle, site.name) }
         if (title.isBlank()) return

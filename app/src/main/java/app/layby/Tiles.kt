@@ -14,15 +14,16 @@ object Tiles {
 
     class Tile(val key: String, val label: String, val builtIn: Boolean)
 
-    private val BUILT_IN = listOf(
-        "b:tv" to "Live TV", "b:music" to "My music", "b:books" to "Books",
-        "b:remoteplay" to "Phone screen", "b:saver" to "Screensaver", "b:pause" to "Break", "b:videos" to "Phone videos", "b:spaceship" to "Spaceship mode", "b:media" to "My media",
-    )
+    /** First on the home, then your sites, then the rest: the order until you change it. */
+    private val FIRST = listOf("b:tv" to "Live TV", "b:media" to "My media")
+    private val REST = listOf("b:videos" to "Phone videos", "b:music" to "My music", "b:books" to "Books", "b:remoteplay" to "Phone screen",
+        "b:spaceship" to "Spaceship mode", "b:saver" to "Screensaver", "b:pause" to "Break")
 
     /** Every tile that could be on the car, in your order. */
     fun all(c: Context): List<Tile> {
-        val tiles = BUILT_IN.map { Tile(it.first, it.second, true) } +
+        val tiles = FIRST.map { Tile(it.first, it.second, true) } +
             Sites.load(c).map { Tile("s:" + it.url, it.name, false) } +
+            REST.map { Tile(it.first, it.second, true) } +
             PhoneApps.chosenApps(c).map { Tile("a:" + it.pkg, it.label, false) }
         val order = Prefs.sp(c).getString(ORDER, "")!!.split('\n').filter { it.isNotBlank() }
         return tiles.sortedBy { t -> order.indexOf(t.key).let { if (it < 0) 1000 + tiles.indexOf(t) else it } }

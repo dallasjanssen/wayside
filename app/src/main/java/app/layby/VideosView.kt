@@ -44,7 +44,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
     private var current: Video? = null
 
     init {
-        setBackgroundColor(0xFF12121A.toInt())
+        setBackgroundColor(0xFF0D0F13.toInt())
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(playerView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
@@ -143,7 +143,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
 
     private fun chip(label: String, onTap: () -> Unit) = text(label, 14f, bold = true).apply {
         setPadding(dp(14), dp(8), dp(14), dp(8))
-        background = GradientDrawable().apply { setColor(0xFF2E3242.toInt()); cornerRadius = dp(18).toFloat() }
+        background = GradientDrawable().apply { setColor(0xFF20242C.toInt()); cornerRadius = dp(18).toFloat() }
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(8) }
         setOnClickListener { onTap() }
     }
@@ -153,7 +153,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         listBox.removeAllViews()
         listBox.addView(text(tr("Phone videos"), 22f, bold = true))
         if (!hasAccess(context)) {
-            listBox.addView(text(tr("On the phone, open Layby › Phone videos on the car and tap Allow, so Layby can show the videos saved on your phone."), 15f, 0xFFB8B8C8.toInt()).apply { setPadding(0, dp(10), 0, 0) })
+            listBox.addView(text(tr("On the phone, open Layby › Phone videos on the car and tap Allow, so Layby can show the videos saved on your phone."), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) })
             return
         }
         val order = sort; val q = query
@@ -162,7 +162,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
             post {
                 if (g != renderGen) return@post
                 if (vids.isEmpty() && q.isEmpty()) {
-                    listBox.addView(text(tr("No videos saved on this phone yet."), 15f, 0xFFB8B8C8.toInt()).apply { setPadding(0, dp(10), 0, 0) })
+                    listBox.addView(text(tr("No videos saved on this phone yet."), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) })
                     return@post
                 }
                 // Order and search: one chip changes the order (newest, oldest, name, size), the other clears a search.
@@ -179,9 +179,9 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
                     "size" -> tr("%1\$s videos · largest first", vids.size)
                     else -> tr("%1\$s videos · newest first", vids.size)
                 }
-                listBox.addView(text(if (q.isEmpty()) count else tr("Results for “%1\$s” · %2\$s", q, vids.size), 13f, 0xFF9C9EAD.toInt()).apply { setPadding(0, dp(4), 0, dp(2)) })
+                listBox.addView(text(if (q.isEmpty()) count else tr("Results for “%1\$s” · %2\$s", q, vids.size), 13f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(4), 0, dp(2)) })
                 if (q.isEmpty()) listBox.addView(text(tr("Search by name with the keyboard button on the left."), 12f, 0xFF7E8090.toInt()).apply { setPadding(0, 0, 0, dp(8)) })
-                if (vids.isEmpty()) { listBox.addView(text(tr("No videos match “%1\$s”.", q), 15f, 0xFFB8B8C8.toInt()).apply { setPadding(0, dp(10), 0, 0) }); return@post }
+                if (vids.isEmpty()) { listBox.addView(text(tr("No videos match “%1\$s”.", q), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) }); return@post }
                 addRows(vids, 0)
             }
         }
@@ -196,7 +196,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         for (i in from until to) listBox.addView(row(vids[i]))
         if (to < vids.size) listBox.addView(text(tr("Show more (%1\$s)", vids.size - to), 16f, bold = true).apply {
             gravity = Gravity.CENTER; setPadding(dp(12), dp(14), dp(12), dp(14))
-            background = GradientDrawable().apply { setColor(0xFF2E3242.toInt()); cornerRadius = dp(12).toFloat() }
+            background = GradientDrawable().apply { setColor(0xFF20242C.toInt()); cornerRadius = dp(12).toFloat() }
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) }
             setOnClickListener { listBox.removeView(this); addRows(vids, to) }
         })
@@ -210,7 +210,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
         val thumb = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(0xFF2A2A3A.toInt())
+            setBackgroundColor(0xFF20242C.toInt())
         }
         addView(thumb, LinearLayout.LayoutParams(dp(112), dp(63)))
         val cached = thumbs.get(v.id)
@@ -223,7 +223,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         col.addView(text(v.name, 16f, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
         val pos = prefs().getLong("pos_${v.id}", 0L)
         val sub = duration(v.durationMs) + if (pos > 5000) tr(" · continue from %1\$s", duration(pos)) else ""
-        col.addView(text(sub, 13f, 0xFF9C9EAD.toInt()))
+        col.addView(text(sub, 13f, 0xFFB3B9C4.toInt()))
         addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         setOnClickListener { play(v) }
     }

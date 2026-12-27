@@ -67,10 +67,16 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private val webBar = LinearLayout(ctx)
     private val webBarTitle = TextView(ctx)
     private val signInOnPhone = TextView(ctx)
+    /** The page in front zooms by itself (a map), so the car's pinch is passed on as two fingers. */
+    var pageOwnsPinch = false; private set
+    /** Where the page is on the car screen. */
+    fun webBox(): android.graphics.Rect { val l = IntArray(2); web.getLocationInWindow(l); return android.graphics.Rect(l[0], l[1], l[0] + web.width, l[1] + web.height) }
+
     /** Every 3 s while a service's page is in front: does it show a password box? Then offer to sign in on the phone. */
     private val signInWatch = object : Runnable {
         override fun run() {
             val pageInFront = focusPanel() == null && web.url != null && !isDriving && !withToolbar
+            if (pageInFront) web.evaluateJavascript(Js.OWNS_PINCH) { r -> pageOwnsPinch = r == "true" }
             if (!pageInFront) signInOnPhone.visibility = GONE
             else web.evaluateJavascript(Js.HAS_PASSWORD_BOX) { r -> signInOnPhone.visibility = if (r == "true") VISIBLE else GONE }
             postDelayed(this, 3000)
@@ -109,7 +115,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private var desktop = false
     private var lastWidth = 0
     /** Too narrow to put the four mode buttons next to Layby's name and the clock in the home's header. */
-    private val narrowHome: Boolean get() = width > 0 && (width - paddingLeft - paddingRight) / resources.displayMetrics.density - SIDEBAR_DP < 760
+    private val narrowHome: Boolean get() = width > 0 && (width - paddingLeft - paddingRight) / resources.displayMetrics.density - SIDEBAR_DP < (if (GarageButton.isSet(context)) 900 else 760)
 
     init {
         viewTreeObserver.addOnGlobalLayoutListener { try { guardDriving() } catch (_: Exception) {} }
@@ -136,12 +142,12 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(BG)
             setPadding(dp(16), 0, dp(16), 0)
-            addView(webBarTitle.apply { setTextColor(0xFFB8B8C8.toInt()); textSize = 15f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
+            addView(webBarTitle.apply { setTextColor(0xFFB3B9C4.toInt()); textSize = 15f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
                 LinearLayout.LayoutParams(0, WRAP, 1f))
             // On a sign-in form: do it on the phone instead, where the password manager can fill it in.
             addView(signInOnPhone.apply {
-                text = tr("Sign in on your phone"); textSize = 15f; setTextColor(Color.WHITE); visibility = GONE
-                background = rounded(0xFF3D7BFF.toInt(), dp(16).toFloat())
+                text = tr("Sign in on your phone"); textSize = 15f; setTextColor(0xFF0D0F13.toInt()); visibility = GONE
+                background = rounded(0xFFF3F4F6.toInt(), dp(16).toFloat())
                 setPadding(dp(16), dp(6), dp(16), dp(6))
                 setOnClickListener { openSignInOnPhone() }
             }, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(10) })
@@ -185,7 +191,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         WebSetup.configure(w, context.applicationContext)
         w.addJavascriptInterface(CarKeys, "LaybyCarKeys") // tapping a text box opens the car keyboard
         w.webViewClient = CarHubWebClient(::webGone)
-        w.webChromeClient = CarHubChromeClient(::showFullscreen, ::hideFullscreen)
+        w.webChromeClient = CarHubChromeClient(context.applicationContext, ::showFullscreen, ::hideFullscreen)
         w.setBackgroundColor(Color.BLACK)
     }
 
@@ -461,7 +467,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private fun buildSidebar(): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER // the buttons sit in the middle of the screen's height, not at the top
-        setBackgroundColor(0xFF0A0A10.toInt())
+        setBackgroundColor(0xFF0D0F13.toInt())
         setPadding(0, dp(10), 0, dp(10))
         // On a short screen the buttons shrink to fit instead of being cut off at the top and bottom.
         addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
@@ -477,7 +483,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             setImageResource(res)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(14), dp(14), dp(14), dp(14))
-            background = rounded(0xFF1C1C26.toInt(), dp(16).toFloat())
+            background = rounded(0xFF171A20.toInt(), dp(16).toFloat())
             setOnClickListener { onClick() }
         }
         fun add(v: View) = addView(v, LinearLayout.LayoutParams(dp(56), dp(56)).apply { topMargin = dp(8); bottomMargin = dp(8) })
@@ -614,7 +620,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     /** Applies [mode] to the page's video (the site's own full screen and Layby's fill) and shows its name. */
     private fun applyFit(mode: String, label: Boolean) {
-        fillZoom.setColorFilter(if (mode == "fit") Color.WHITE else 0xFF4EA3FF.toInt())
+        fillZoom.setColorFilter(if (mode == "fit") Color.WHITE else 0xFFF6A723.toInt())
         val name = when (mode) { "fill" -> tr("Fill · edges cut"); "stretch" -> tr("Stretch"); else -> tr("Fit · whole picture") }
         web.evaluateJavascript(Js.videoFit(mode, if (label) name else ""), null)
     }
@@ -630,8 +636,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         setImageResource(R.drawable.ic_fill); setPadding(dp(10), dp(10), dp(10), dp(10)); alpha = 0.55f
         background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
         contentDescription = tr("How the video fits the screen")
-        setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFF4EA3FF.toInt())
-        setOnClickListener { nextFit(); setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFF4EA3FF.toInt()) }
+        setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFFF6A723.toInt())
+        setOnClickListener { nextFit(); setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFFF6A723.toInt()) }
     }
 
     /** Hold the fill button: the filled video moves centre → left → right (for a passenger in the back). */
@@ -684,7 +690,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     private fun pill(t: String, onClick: () -> Unit) = label(t, 14f, bold = true).apply {
-        background = rounded(0xFF2E3242.toInt(), dp(16).toFloat())
+        background = rounded(0xFF20242C.toInt(), dp(16).toFloat())
         setPadding(dp(14), dp(7), dp(14), dp(7))
         setOnClickListener { onClick() }
     }
@@ -748,7 +754,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     fun setDriving(driving: Boolean) {
         isDriving = driving
         if (driving) fillMusicRow()
-        nowPlaying.text = web.title?.takeIf { web.url != null && !streamingPageOff() } ?: ""
+        nowPlaying.text = web.title?.takeIf { web.url != null && !streamingPageOff() && Sites.forUrl(context, web.url.orEmpty())?.discreet != true } ?: ""
         // Spaceship mode turns into a calm drive view (speed, heading, odometer, fuel…) instead of being covered.
         ship.setDriving(driving)
         if (driving && pause.visibility == VISIBLE) showHome() // the break screen is for when you're parked; the timer keeps running
@@ -832,6 +838,15 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     /** "home", "music", "clock", "clock-nav", "split": sets this car screen up for a picture; nothing is saved. */
     internal fun testScene(scene: String) {
         when (scene) {
+            // Emulator only (CarSelfTestActivity checks): a home with something in it.
+            "home-full" -> {
+                Sites.save(context, listOf(Sites.newSite(context, "YouTube", "https://m.youtube.com", false), Sites.newSite(context, "Netflix", "https://www.netflix.com", true),
+                    Sites.newSite(context, "Maps", "https://maps.example.com", false).copy(discreet = true)))
+                GarageButton.save(context, "https://home.example.com/api/webhook/test", "Garage", true)
+                WatchStore.report(context, "https://m.youtube.com/watch?v=a", "A video about trains", "", "https://example.com/none.jpg", 300, 900)
+                WatchStore.report(context, "https://www.netflix.com/watch/1", "A series with a rather long name", "", "https://example.com/none.jpg", 2000, 2600)
+                refreshGarage(); showHome()
+            }
             "music" -> { sceneMode = "music"; setDriving(true) }
             "clock" -> { sceneMode = "clock"; setDriving(true) }
             "clock-nav" -> { NavInfo.demo(); sceneMode = "clock"; setDriving(true) }
@@ -844,7 +859,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     /** Three buttons: the music bar, the cockpit's drive view, the calm clock. The chosen one is filled. */
     private fun modeSwitch(): LinearLayout = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        background = rounded(0xFF1C2233.toInt(), dp(18).toFloat())
+        background = rounded(0xFF20242C.toInt(), dp(18).toFloat())
         setPadding(dp(3), dp(3), dp(3), dp(3))
         modeSwitches += this
         refreshModeSwitch(this)
@@ -868,11 +883,57 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         val fill = box.tag == "row"
         for (m in app.layby.core.DriveModes.modes(!sectionOff("b:spaceship"))) box.addView(TextView(context).apply {
             text = when (m) { "home" -> tr("Home"); "cockpit" -> tr("Cockpit"); "clock" -> tr("Clock"); else -> tr("Music") }
-            textSize = if (fill) 14f else 15f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; maxLines = 1
+            textSize = if (fill) 14f else 15f; setTextColor(if (m == cur) 0xFF0D0F13.toInt() else Color.WHITE); gravity = Gravity.CENTER; maxLines = 1
             setPadding(dp(if (fill) 6 else 16), dp(7), dp(if (fill) 6 else 16), dp(7))
-            background = if (m == cur) rounded(0xFF3D7BFF.toInt(), dp(15).toFloat()) else null
+            background = if (m == cur) rounded(0xFFF3F4F6.toInt(), dp(15).toFloat()) else null
             setOnClickListener { setDriveMode(m) }
         }, if (fill) LinearLayout.LayoutParams(0, WRAP, 1f) else LinearLayout.LayoutParams(WRAP, WRAP))
+        if (GarageButton.isSet(context)) box.addView(garageView(fill), (if (fill) LinearLayout.LayoutParams(0, WRAP, 1.2f) else LinearLayout.LayoutParams(WRAP, WRAP)).apply { leftMargin = dp(6) })
+    }
+
+    // ---------- the Home Assistant button (GarageButton): beside the mode buttons, so it's on the home and while driving ----------
+
+    private var garage = GarageButton.State.READY
+    private val garageReset = Runnable { setGarage(GarageButton.State.READY) }
+
+    private fun setGarage(s: GarageButton.State, backAfterMs: Long = 0) {
+        removeCallbacks(garageReset)
+        garage = s
+        refreshModeSwitches()
+        if (backAfterMs > 0) postDelayed(garageReset, backAfterMs)
+    }
+
+    private fun tapGarage() {
+        when (garage) {
+            GarageButton.State.SENDING, GarageButton.State.SENT -> return // one press at a time: a second would stop or reverse the door
+            GarageButton.State.READY, GarageButton.State.FAILED -> if (GarageButton.confirm(context)) { setGarage(GarageButton.State.ARMED, 4000); return }
+            GarageButton.State.ARMED -> {}
+        }
+        setGarage(GarageButton.State.SENDING)
+        GarageButton.press(context) { ok -> setGarage(if (ok) GarageButton.State.SENT else GarageButton.State.FAILED, 4000) }
+    }
+
+    /** The button was added, changed or removed on the phone. */
+    fun refreshGarage() { setGarage(GarageButton.State.READY); if (home.visibility == VISIBLE) rebuildHome() }
+
+    private fun garageView(fill: Boolean): View = TextView(context).apply {
+        val s = garage
+        text = when (s) {
+            GarageButton.State.ARMED -> "Tap again"; GarageButton.State.SENDING -> "Sending"
+            GarageButton.State.SENT -> "Sent"; GarageButton.State.FAILED -> "No answer"; else -> GarageButton.name(context)
+        }
+        val bg = when (s) { GarageButton.State.ARMED -> 0xFFF6A723.toInt(); GarageButton.State.SENT -> 0xFF3DD68C.toInt(); GarageButton.State.FAILED -> 0xFFFF5252.toInt(); else -> 0xFF2B3039.toInt() }
+        val ink = if (s == GarageButton.State.READY || s == GarageButton.State.SENDING) Color.WHITE else 0xFF0D0F13.toInt()
+        textSize = if (fill) 14f else 15f; setTextColor(ink); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        setTypeface(typeface, Typeface.BOLD)
+        if (!fill) {
+            val ic = context.getDrawable(R.drawable.ic_garage)?.mutate()?.apply { setTint(ink); setBounds(0, 0, dp(18), dp(18)) }
+            setCompoundDrawables(ic, null, null, null); compoundDrawablePadding = dp(8)
+        }
+        setPadding(dp(if (fill) 6 else 14), dp(7), dp(if (fill) 6 else 14), dp(7))
+        background = rounded(bg, dp(15).toFloat())
+        contentDescription = GarageButton.name(context)
+        setOnClickListener { tapGarage() }
     }
 
     private fun refreshModeSwitches() = modeSwitches.forEach { refreshModeSwitch(it) }
@@ -951,7 +1012,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         MusicApps.installed(context).forEach { a ->
             musicRow.addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                background = rounded(0xFF1E2230.toInt(), dp(14).toFloat())
+                background = rounded(0xFF171A20.toInt(), dp(14).toFloat())
                 setPadding(dp(10), dp(8), dp(16), dp(8))
                 addView(ImageView(context).apply { setImageDrawable(a.icon) }, LinearLayout.LayoutParams(dp(36), dp(36)))
                 addView(TextView(context).apply {
@@ -1028,6 +1089,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
                     // A page with nothing to play (a menu, a sign-in page) isn't a sound to control.
                     if (o == null) { cb(NowInfo.NONE); return@evaluateJavascript }
                     if (o.optBoolean("p")) lastOwn = "web"
+                    // A private site plays without its titles or pictures on the car's displays.
+                    if (web.url?.let { Sites.forUrl(context, it) }?.discreet == true) { cb(NowInfo(o.optBoolean("p"), "Wayside")); return@evaluateJavascript }
                     val artist = o.optString("a")
                     cb(NowInfo(
                         playing = o.optBoolean("p"),
@@ -1104,21 +1167,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         // Narrow or tall screens: the buttons get their own row under the header.
         if (narrowHome) homeContent.addView(homeSwitch, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
 
-        // What's playing, with its buttons, and the launchpad hint
-        homeContent.addView(LinearLayout(c).apply {
-            // The music card grows with its buttons (a fixed height cut off the app's own buttons).
-            addView(homeNowCard(hp).apply { minimumHeight = dp(104) }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(LinearLayout(c).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(16), dp(10), dp(16), dp(10))
-                background = homeCardBg(hp)
-                addView(label(tr("Your phone is your remote"), 16f, bold = true, color = hp.text))
-                addView(label(tr("On the phone, open Layby › Home (bottom left) and tap a tile, e.g. YouTube or Live TV: it opens here."), 13f, color = hp.muted).apply { setPadding(0, dp(4), 0, 0) })
-            }, LinearLayout.LayoutParams(dp(300), MATCH).apply { leftMargin = dp(14) })
-        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) })
-        updateHomeNow()
-
-
         // A new version is out: a short note (installing happens on the phone, not while driving)
         Updates.check(c) { if (home.visibility == VISIBLE) rebuildHome() }
         Updates.available(c)?.let { up ->
@@ -1138,65 +1186,42 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             if (card != null) homeContent.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
         }
 
-        // Continue watching
-        val watched = if (Tiles.on(c, "x:continue") && Tiles.on(c, "x:streaming")) WatchStore.all(c) else emptyList()
-        if (watched.isNotEmpty()) {
-            homeContent.addView(sectionTitle(tr("Continue watching")))
-            val row = LinearLayout(c)
-            watched.forEach { row.addView(posterTile(it)) }
-            homeContent.addView(HorizontalScrollView(c).apply {
-                isHorizontalScrollBarEnabled = false
-                addView(row)
-            })
+        // Continue watching: your own servers and the streaming sites, in one row.
+        val row = LinearLayout(c)
+        if (Tiles.on(c, "x:continue")) {
+            if (Tiles.on(c, "b:media")) {
+                MediaResume.refresh(c) { if (home.visibility == VISIBLE) rebuildHome() }
+                MediaResume.entries.forEach { e -> row.addView(mediaCard(e)) }
+            }
+            if (Tiles.on(c, "x:streaming")) WatchStore.all(c).forEach { row.addView(watchCard(it)) }
+        }
+        if (row.childCount > 0) {
+            homeContent.addView(sectionTitle(tr("Continue watching")).apply { setPadding(dp(6), dp(12), 0, dp(8)) })
+            homeContent.addView(HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(row) })
         }
 
-        // 5.0: Watch / Listen / Play / Relax. A tap shows only that family's tiles; All shows everything as before.
-        // Five equal chips across the width (narrow and tall car screens included), the text shrinking to fit.
-        homeContent.addView(LinearLayout(c).apply {
-            listOf(null to tr("All"), app.layby.core.Family.WATCH to tr("Watch"), app.layby.core.Family.LISTEN to tr("Listen"),
-                app.layby.core.Family.RELAX to tr("Relax"))
-                .filter { (f, _) -> f == null || Tiles.visible(c).any { app.layby.core.Features.familyOf(it.key) == f } }.forEachIndexed { i, (f, name) ->
-                val on = homeFamily == f
-                addView(label(name, 17f, bold = true, color = if (on) Color.BLACK else hp.text).apply {
-                    gravity = Gravity.CENTER; maxLines = 1; minHeight = dp(56)
-                    setAutoSizeTextTypeUniformWithConfiguration(10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-                    setPadding(dp(4), dp(8), dp(4), dp(8))
-                    background = rounded(if (on) 0xFFFFC46B.toInt() else hp.card, dp(99).toFloat())
-                    setOnClickListener { homeFamily = f; rebuildHome() }
-                }, LinearLayout.LayoutParams(0, dp(56), 1f).apply { if (i > 0) leftMargin = dp(8) })
-            }
-        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
+        // What's playing, with its buttons: only while there is something to control.
+        homeNowBox = homeNowCard(hp).apply { visibility = GONE }
+        homeContent.addView(homeNowBox, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12); leftMargin = dp(6); rightMargin = dp(6) })
+        updateHomeNow()
 
-        // The tiles, grouped into sections (in the order chosen on the phone within each section): a round
-        // category icon on a card, the same tiles as the phone's launchpad.
-        val cols = (width / dp(150)).coerceIn(3, 8)
-        val sections = LinkedHashMap<String, MutableList<View>>()
-        listOf(tr("Live TV"), tr("Listen"), tr("Streaming"), tr("My media"), tr("Extras"), tr("Phone")).forEach { sections[it] = ArrayList() }
-        Tiles.visible(c).filter { t -> homeFamily == null || app.layby.core.Features.familyOf(t.key) == homeFamily }.forEach { t ->
-            val sec = when {
-                t.key == "b:tv" -> tr("Live TV")
-                t.key == "b:music" || t.key == "b:books" -> tr("Listen")
-                t.key.startsWith("s:") -> tr("Streaming")
-                t.key == "b:media" -> tr("My media")
-                t.key == "b:spaceship" || t.key == "b:saver" || t.key == "b:pause" -> tr("Extras")
-                else -> tr("Phone")
-            }
-            sections[sec]?.add(homeTile(t, hp))
+        // Big tiles, in the order chosen on the phone.
+        val d = resources.displayMetrics.density
+        val room = (home.width.takeIf { it > 0 } ?: (width - paddingLeft - paddingRight - dp(SIDEBAR_DP))) - dp(40)
+        val cols = (room / dp(200)).coerceIn(2, 6)
+        val tileH = dp(if (height / d < 440) 112 else 136)
+        val grid = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        Tiles.visible(c).map { homeTile(it, hp) }.chunked(cols).forEach { chunk ->
+            val r = LinearLayout(c)
+            fun lp() = LinearLayout.LayoutParams(0, tileH, 1f).apply { setMargins(dp(6), dp(6), dp(6), dp(6)) }
+            chunk.forEach { t -> r.addView(t, lp()) }
+            repeat(cols - chunk.size) { r.addView(View(c), lp()) }
+            grid.addView(r)
         }
-        sections.forEach { (title, tiles) ->
-            if (tiles.isEmpty()) return@forEach
-            homeContent.addView(sectionTitle(title))
-            tiles.chunked(cols).forEach { chunk ->
-                val r = LinearLayout(c)
-                chunk.forEach { t -> r.addView(t, LinearLayout.LayoutParams(0, dp(112), 1f).apply { setMargins(dp(6), dp(6), dp(6), dp(6)) }) }
-                repeat(cols - chunk.size) { r.addView(View(c), LinearLayout.LayoutParams(0, dp(112), 1f).apply { setMargins(dp(6), dp(6), dp(6), dp(6)) }) }
-                homeContent.addView(r)
-            }
-        }
+        homeContent.addView(grid, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
     }
 
-    /** 5.0: the family chosen on the home screen (null = all). */
-    private var homeFamily: app.layby.core.Family? = null
+    private var homeNowBox: View? = null
 
     /** The look the home screen was last drawn with. */
     private var homeP: Look.Palette = Look.DARK
@@ -1205,25 +1230,27 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         setColor(p.card); cornerRadius = dp(18).toFloat(); if (!p.dark || p.glass) setStroke(dp(1), p.line) // glass: its light edge
     }
 
-    /** One tile of the home screen: icon in a soft circle and the name; opens like the phone's launchpad does. */
+    /** One big tile of the home screen: its icon and name; opens like the phone's launchpad does. */
     private fun homeTile(t: Tiles.Tile, p: Look.Palette): View = LinearLayout(context).apply {
         val look = Look.tile(t.key, t.label)
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-        setPadding(dp(6), dp(10), dp(6), dp(8))
+        setPadding(dp(8), dp(10), dp(8), dp(10))
         background = homeCardBg(p)
-        val circle = FrameLayout(context).apply { background = rounded(look.hue.bg(p), dp(99).toFloat()) }
+        val circle = FrameLayout(context).apply { background = rounded(look.hue.bg(p), dp(18).toFloat()); clipToOutline = true }
         val iv = ImageView(context).apply { setImageResource(look.icon); imageTintList = android.content.res.ColorStateList.valueOf(look.hue.fg(p)) }
-        circle.addView(iv, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
+        circle.addView(iv, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
         if (t.key.startsWith("a:")) PhoneApps.info(context, t.key.removePrefix("a:"))?.icon?.let { iv.setImageDrawable(it); iv.imageTintList = null }
-        if (t.key.startsWith("s:")) Sites.load(context).firstOrNull { it.url == t.key.removePrefix("s:") }?.let { site ->
+        // A site marked private keeps the plain icon.
+        if (t.key.startsWith("s:")) Sites.load(context).firstOrNull { it.url == t.key.removePrefix("s:") }?.takeIf { !it.discreet }?.let { site ->
             Images.load(Sites.iconUrl(site), iv) { _ -> iv.post { iv.imageTintList = null } }
         }
-        addView(circle, LinearLayout.LayoutParams(dp(56), dp(56)))
-        addView(label(look.label, 15f, bold = true, color = p.text).apply {
+        addView(circle, LinearLayout.LayoutParams(dp(60), dp(60)))
+        addView(label(look.label, 18f, bold = true, color = p.text).apply {
             gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(8), 0, 0)
         })
         contentDescription = look.label
         isFocusable = true
+        if (isDriving && !look.drivingOk) alpha = 0.45f // waits until parked
         setOnClickListener { openFromPhone(t.key)?.let { why -> android.widget.Toast.makeText(context, why, android.widget.Toast.LENGTH_SHORT).show() } }
     }
 
@@ -1263,7 +1290,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             setOnClickListener { act(); postDelayed({ updateHomeNow() }, 400) }
         }
         addView(btn(R.drawable.ms_prev, tr("Previous"), p.card2, p.text) { homeSkip(false) }, LinearLayout.LayoutParams(dp(56), dp(56)))
-        homeNowPlay = btn(R.drawable.ms_play, tr("Play/Pause"), p.accentStrong, Color.WHITE) { homePlayPause() }
+        homeNowPlay = btn(R.drawable.ms_play, tr("Play/Pause"), p.accentStrong, Fonts.on(p.accentStrong)) { homePlayPause() }
         addView(homeNowPlay, LinearLayout.LayoutParams(dp(64), dp(64)).apply { leftMargin = dp(10); rightMargin = dp(10) })
         addView(btn(R.drawable.ms_next, tr("Next"), p.card2, p.text) { homeSkip(true) }, LinearLayout.LayoutParams(dp(56), dp(56)))
     }
@@ -1372,6 +1399,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         removeCallbacks(homeNowTick)
         val t = homeNowTitle ?: return
         fun show(title: String, sub: String, playing: Boolean) {
+            homeNowBox?.visibility = if (title.isBlank()) GONE else VISIBLE
             t.text = title.ifBlank { tr("Nothing playing") }
             homeNowSub?.text = if (title.isBlank()) tr("Pick music or a video below") else sub
             homeNowPlay?.setImageResource(if (playing) R.drawable.ms_pause else R.drawable.ms_play)
@@ -1400,53 +1428,47 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         if (home.visibility == VISIBLE) postDelayed(homeNowTick, 2000)
     }
 
-    private fun posterTile(e: WatchEntry): View {
+    /** One card of the Continue watching row: a wide picture, how far you got, and what it is. */
+    private fun resumeCard(title: String, sub: String, progress: Float, badge: View?, picture: (ImageView) -> Unit, onOpen: () -> Unit): View {
         val c = context
-        val site = Sites.load(c).firstOrNull { it.name == e.platform }
-        val w = dp(120); val h = dp(178)
+        val w = dp(208); val h = dp(117)
         return LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(w, WRAP).apply { rightMargin = dp(12) }
-
-            val frame = FrameLayout(c).apply { background = rounded(0xFF2A2A3A.toInt(), dp(10).toFloat()); clipToOutline = true }
-            // Title shown behind the poster in case there's no image.
-            frame.addView(label(e.title, 13f, bold = true).apply { gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), 0) }, FrameLayout.LayoutParams(MATCH, MATCH))
-            frame.addView(ImageView(c).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                Images.load(e.poster, this)
-            }, FrameLayout.LayoutParams(MATCH, MATCH))
-            // Progress bar
-            if (e.progress > 0.02f) {
-                frame.addView(View(c).apply { setBackgroundColor(0xFFE94560.toInt()) },
-                    FrameLayout.LayoutParams((w * e.progress.coerceAtMost(1f)).toInt(), dp(4), Gravity.BOTTOM or Gravity.START))
+            layoutParams = LinearLayout.LayoutParams(w, WRAP).apply { leftMargin = dp(6); rightMargin = dp(8) }
+            val frame = FrameLayout(c).apply { background = rounded(homeP.card2, dp(14).toFloat()); clipToOutline = true }
+            // The title shows behind the picture, in case there is none.
+            frame.addView(label(title, 15f, bold = true).apply { gravity = Gravity.CENTER; maxLines = 3; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(12), 0, dp(12), 0) }, FrameLayout.LayoutParams(MATCH, MATCH))
+            frame.addView(ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP; picture(this) }, FrameLayout.LayoutParams(MATCH, MATCH))
+            if (progress > 0.02f) {
+                frame.addView(View(c).apply { setBackgroundColor(0x66000000) }, FrameLayout.LayoutParams(MATCH, dp(5), Gravity.BOTTOM))
+                frame.addView(View(c).apply { setBackgroundColor(homeP.accent) }, FrameLayout.LayoutParams((w * progress.coerceAtMost(1f)).toInt(), dp(5), Gravity.BOTTOM or Gravity.START))
             }
-            // Platform icon, bottom-right
-            if (site != null) {
-                frame.addView(siteIcon(site, 28), FrameLayout.LayoutParams(dp(28), dp(28), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(6), dp(10)) })
-            }
+            if (badge != null) frame.addView(badge, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(8), dp(8), 0) })
             addView(frame, LinearLayout.LayoutParams(w, h))
-
-            addView(label(e.title, 13f, color = homeP.text).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0) })
-            setOnClickListener { open(e.resumeUrl, site?.desktop ?: true) }
+            addView(label(title, 15f, bold = true, color = homeP.text).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(2), dp(6), 0, 0) })
+            addView(label(sub.ifBlank { " " }, 13f, color = homeP.muted).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(2), 0, 0, 0) })
+            contentDescription = title
+            isFocusable = true
+            if (isDriving) alpha = 0.45f
+            setOnClickListener { if (isDriving) android.widget.Toast.makeText(c, tr("When parked"), android.widget.Toast.LENGTH_SHORT).show() else onOpen() }
         }
     }
 
-    private fun liveTvTile(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = rounded(0xFFE94560.toInt(), dp(14).toFloat())
-        addView(ImageView(context).apply { setImageResource(R.drawable.ic_tv) }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        addView(label(tr("Live TV"), 13f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
-        setOnClickListener { showTv() }
+    private fun watchCard(e: WatchEntry): View {
+        val site = Sites.load(context).firstOrNull { it.name == e.platform }
+        return resumeCard(e.title, e.platform, e.progress, site?.let { siteIcon(it, 28) }, { Images.load(e.poster, it) }) { open(e.resumeUrl, site?.desktop ?: true) }
     }
 
-    private fun saverTile(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF1F4E79.toInt(), 0xFF6A3D7C.toInt())).apply { cornerRadius = dp(14).toFloat() }
-        addView(ImageView(context).apply { setImageResource(app.layby.R.drawable.ms_landscape) }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        addView(label(tr("Screensaver"), 13f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
-        setOnClickListener { showSaver() }
+    private fun mediaCard(e: MediaResume.Entry): View {
+        val m = e.item
+        val episode = m.type == "Episode"
+        return resumeCard(if (episode) m.seriesName ?: m.name else m.name, if (episode) m.sub.substringAfter(" · ", "").let { n -> if (n.isBlank()) m.name else "$n · ${m.name}" } else m.sub,
+            if (m.runTicks > 0) m.posTicks.toFloat() / m.runTicks else 0f, null, { v ->
+                val wide = MediaServers.wideImageUrl(e.server, m); val poster = MediaServers.imageUrl(e.server, m)
+                v.tag = m.id
+                if (wide == null) Images.load(poster, v)
+                else Images.bitmap(wide) { b -> if (v.tag == m.id) { if (b != null) v.setImageBitmap(b) else Images.load(poster, v) } } // no backdrop: the poster
+            }) { showMedia(); if (media.visibility == VISIBLE) media.playItem(e.server, m) }
     }
 
     // ---------- sport ----------
@@ -1493,37 +1515,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         }
     }
 
-    // ---------- Spotify lyrics & books ----------
-
-    /** Free audiobooks with the book's text and pictures. */
-    private fun booksTile(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = rounded(0xFF8A5A2B.toInt(), dp(14).toFloat())
-        addView(ImageView(context).apply { setImageResource(app.layby.R.drawable.ms_book) }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        addView(label(tr("Books"), 13f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
-        setOnClickListener { showBooks() }
-    }
-
-    /** The videos saved on the phone. */
-    private fun videosTile(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = rounded(0xFF00695C.toInt(), dp(14).toFloat())
-        addView(ImageView(context).apply { setImageResource(app.layby.R.drawable.ms_video) }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        addView(label(tr("Phone videos"), 13f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
-        setOnClickListener { showVideos() }
-    }
-
-    /** Spaceship mode: a just-for-fun cockpit of the phone's sensors and the car's speed. */
-    private fun shipTile(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF0B1E3A.toInt(), 0xFF5A1050.toInt())).apply { cornerRadius = dp(14).toFloat() }
-        addView(ImageView(context).apply { setImageResource(app.layby.R.drawable.ms_rocket) }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        addView(label(tr("Spaceship mode"), 13f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
-        setOnClickListener { showShip() }
-    }
 
     /** A switch changed in Sections on the phone: the home shows it at once, and a part turned off closes. */
     fun refreshSections() {
@@ -1592,16 +1583,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         ambient.visibility = GONE
         videos.visibility = VISIBLE
         videos.start()
-    }
-
-    /** My media: your Plex, Jellyfin, Emby or Kodi library. */
-    private fun mediaTile(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = rounded(0xFF5B2C83.toInt(), dp(14).toFloat())
-        addView(label("🎬", 30f).apply { gravity = Gravity.CENTER })
-        addView(label(tr("My media"), 13f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(2), 0, 0) })
-        setOnClickListener { showMedia() }
     }
 
     fun showMedia() {
@@ -1743,19 +1724,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         saver.visibility = GONE
     }
 
-    /** Phone screen: shows the phone's screen here, so the car display works as the monitor. */
-    private fun mirrorTile(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = rounded(0xFF00439C.toInt(), dp(14).toFloat())
-        setPadding(dp(6), dp(8), dp(6), dp(6))
-        addView(ImageView(context).apply { setImageResource(app.layby.R.drawable.ms_screen) }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        addView(label(tr("Phone screen"), 13f, bold = true).apply {
-            gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0)
-        })
-        setOnClickListener { showMirror() }
-    }
-
     private fun buildMirror() {
         val tex = android.view.TextureView(context)
         tex.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
@@ -1833,19 +1801,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             tr("Nothing on the phone? Open Layby on the phone and tap \"Phone screen on the car\".")
     }
 
-    /** A phone app the user put on the car screen: opens it on the phone and shows the phone screen here. */
-    private fun phoneAppTile(a: PhoneApps.App): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = rounded(0xFF1C1C26.toInt(), dp(14).toFloat())
-        setPadding(dp(6), dp(8), dp(6), dp(6))
-        addView(ImageView(context).apply { setImageDrawable(a.icon) }, LinearLayout.LayoutParams(dp(44), dp(44)))
-        addView(label(a.label, 13f, bold = true).apply {
-            gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0)
-        })
-        setOnClickListener { showMirror(a.pkg) }
-    }
-
     fun showMirror(openApp: String? = null) {
         post { applySplit() }
         if (sectionOff(if (openApp == null) "b:remoteplay" else "a:$openApp")) { showHome(); return } // turned off in Sections
@@ -1872,18 +1827,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         if (mirror.visibility != VISIBLE) return
         mirror.visibility = GONE
         Mirror.stop()
-    }
-
-    private fun appTile(s: Site): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = rounded(0xFF1C1C26.toInt(), dp(14).toFloat())
-        setPadding(dp(6), dp(8), dp(6), dp(6))
-        addView(siteIcon(s, 44), LinearLayout.LayoutParams(dp(44), dp(44)))
-        addView(label(s.name, 13f, bold = true).apply {
-            gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0)
-        })
-        setOnClickListener { open(s) }
     }
 
     /**
@@ -1919,7 +1862,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     companion object {
-        private const val BG = 0xFF101018.toInt()
+        private const val BG = 0xFF0D0F13.toInt()
         private const val SIDEBAR_DP = 76
         /** About 2 cm on most car screens: Android Auto's own home button can sit in the top-right corner. */
         private const val MODE_SWITCH_END_DP = 120

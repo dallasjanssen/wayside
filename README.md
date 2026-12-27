@@ -13,9 +13,10 @@ the full version with games, Spotify lyrics, radio, podcasts, cockpits and a VPN
 ## What's in it
 
 - **Live TV** from your own M3U or Xtream playlists, with a guide, favorites and recording
-- **My media**: Jellyfin, Plex, Emby and Kodi
-- **Streaming services** as tiles that open each service's own website
-- **Continue watching**
+- **My media**: Jellyfin, Plex, Emby and Kodi. Jellyfin and Emby send a lighter version on mobile data
+- **Streaming services** as tiles that open each service's own website. Any site can be added, with its own location and privacy settings
+- **Continue watching**: your streaming sites and media servers in one row
+- **A Home Assistant button** for a garage or door, parked or driving. See [docs/GARAGE.md](docs/GARAGE.md)
 - **Phone videos** and **music files** saved on your phone
 - **Audiobooks** from LibriVox, with the text following along
 - **Phone screen** mirrored to the car

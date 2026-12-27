@@ -12,6 +12,10 @@ data class Site(
     val desktop: Boolean,
     val color: Int,
     val badge: String,
+    /** May ask the phone where it is (maps). Off until switched on for that site. */
+    val location: Boolean = false,
+    /** Private: never in Continue watching, no titles or pictures on the car's displays, and a plain icon. */
+    val discreet: Boolean = false,
 ) {
     val host: String get() = baseHost(url)
 
@@ -152,6 +156,7 @@ object Sites {
                     o.getString("name"), o.getString("url"), o.optBoolean("desktop", true),
                     o.optInt("color", palette[i % palette.size]),
                     o.optString("badge", o.getString("name").take(2).uppercase()),
+                    o.optBoolean("location"), o.optBoolean("discreet"),
                 )
             }
         } catch (e: Exception) {
@@ -165,6 +170,7 @@ object Sites {
             arr.put(
                 JSONObject().put("name", it.name).put("url", it.url).put("desktop", it.desktop)
                     .put("color", it.color).put("badge", it.badge)
+                    .put("location", it.location).put("discreet", it.discreet)
             )
         }
         Prefs.sp(c).edit().putString(KEY, arr.toString()).apply()
@@ -179,7 +185,7 @@ object Sites {
     }
 
     /** The service's own website icon in high resolution (same source Chrome uses for bookmark icons). */
-    fun iconUrl(s: Site): String =
+    fun iconUrl(s: Site): String? = if (s.discreet) null else // a private site isn't looked up either
         "https://www.google.com/s2/favicons?sz=256&domain_url=" + java.net.URLEncoder.encode(s.url, "UTF-8")
 
     /** Finds which service a page belongs to (also checks Mediaset). */

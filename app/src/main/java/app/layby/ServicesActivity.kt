@@ -65,7 +65,7 @@ class ServicesActivity : AppCompatActivity() {
         mine.forEachIndexed { i, s ->
             if (!hit(s)) return@forEachIndexed
             found++
-            u.addRow(card, u.row(u.icon(url = Sites.iconUrl(s)), s.name,
+            u.addRow(card, u.row(u.icon(url = Sites.iconUrl(s), res = if (s.discreet) R.drawable.ms_web else 0), s.name,
                 Site.shownHost(s.url) + if (s.desktop) tr(" · computer version") else tr(" · phone version"), { options(i, s) },
                 u.pill("↑", PhoneUi.BLUE) { move(i, -1) }.apply { alpha = if (i > 0) 1f else 0.3f },
                 u.pill("↓", PhoneUi.BLUE) { move(i, 1) }.apply { alpha = if (i < mine.size - 1) 1f else 0.3f },
@@ -82,7 +82,7 @@ class ServicesActivity : AppCompatActivity() {
             col.addView(u.section(tr("Add · %1\$s", g.title)))
             val gc = u.card()
             available.forEach { s ->
-                u.addRow(gc, u.row(u.icon(url = Sites.iconUrl(s)), s.name, Site.shownHost(s.url), null,
+                u.addRow(gc, u.row(u.icon(url = Sites.iconUrl(s), res = if (s.discreet) R.drawable.ms_web else 0), s.name, Site.shownHost(s.url), null,
                     u.pill(tr("Add"), PhoneUi.ACCENT, filled = true) { Sites.save(this, Sites.load(this) + s); render() }))
             }
             col.addView(gc)
@@ -129,39 +129,53 @@ class ServicesActivity : AppCompatActivity() {
             .setNegativeButton(tr("Cancel"), null).show()
     }
 
+    private fun check(t: String, on: Boolean) = CheckBox(this).apply { text = t; isChecked = on }
+    private val locationText = "Let this site use my location (maps)"
+    private val privateText = "Private: keep it out of Continue watching and off the car's displays"
+
     private fun addOwn(prefill: String = "") {
         val name = EditText(this).apply { hint = tr("Name (e.g. My TV)"); setText(prefill) }
         val url = EditText(this).apply { hint = tr("Web address (e.g. example.com)") }
-        val desktop = CheckBox(this).apply { text = tr("Use the computer version of the site"); isChecked = true }
+        val desktop = check(tr("Use the computer version of the site"), true)
+        val location = check(locationText, false); val discreet = check(privateText, false)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0)
-            addView(name); addView(url); addView(desktop)
+            addView(name); addView(url); addView(desktop); addView(location); addView(discreet)
         }
         AlertDialog.Builder(this).setTitle(tr("Add a website")).setView(box)
             .setPositiveButton(tr("Add")) { _, _ ->
                 val n = name.text.toString().trim(); val u = url.text.toString().trim()
-                if (n.isNotEmpty() && u.isNotEmpty()) { Sites.save(this, Sites.load(this) + Sites.newSite(this, n, u, desktop.isChecked)); render() }
+                if (n.isNotEmpty() && u.isNotEmpty()) {
+                    Sites.save(this, Sites.load(this) + Sites.newSite(this, n, u, desktop.isChecked).copy(location = location.isChecked, discreet = discreet.isChecked))
+                    if (location.isChecked && !SiteLocation.phoneAllows(this)) SiteLocation.ask(this)
+                    render()
+                }
             }
             .setNegativeButton(tr("Cancel"), null).show()
     }
 
-    /** Per-service settings: computer/phone version and a clean sign-in reset. */
+    /** Per-service settings: its name, computer/phone version, location, privacy, and a clean sign-in reset. */
     private fun options(i: Int, s: Site) {
-        val desktop = CheckBox(this).apply {
-            text = tr("Use the computer version of the site"); isChecked = s.desktop
-        }
+        val name = EditText(this).apply { setText(s.name); setSingleLine() }
+        val desktop = check(tr("Use the computer version of the site"), s.desktop)
+        val location = check(locationText, s.location); val discreet = check(privateText, s.discreet)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0)
-            addView(desktop)
+            addView(name); addView(desktop); addView(location); addView(discreet)
             addView(ui.note(tr("If a service stops playing after a few seconds or says your session expired, ") +
-                tr("try switching this off, then use Reset sign-in and sign in again.")))
+                tr("try switching this off, then use Reset sign-in and sign in again.").replace("switching this off", "switching the computer version off")))
         }
         AlertDialog.Builder(this).setTitle(s.name).setView(box)
             .setPositiveButton(tr("Save")) { _, _ ->
-                if (desktop.isChecked != s.desktop) {
-                    val l = Sites.load(this).toMutableList()
-                    if (i in l.indices) { l[i] = l[i].copy(desktop = desktop.isChecked); Sites.save(this, l) }
+                val l = Sites.load(this).toMutableList()
+                if (i in l.indices) {
+                    l[i] = l[i].copy(name = name.text.toString().trim().ifEmpty { s.name }, desktop = desktop.isChecked, location = location.isChecked, discreet = discreet.isChecked)
+                    Sites.save(this, l)
+                    // What was already remembered under the old name goes: a new name would orphan it, and private means gone.
+                    if (l[i].name != s.name || (discreet.isChecked && !s.discreet)) WatchStore.remove(this, s.name)
                 }
+                if (location.isChecked && !SiteLocation.phoneAllows(this)) SiteLocation.ask(this)
+                CarController.ui?.let { u -> u.post { u.refreshSections() } }
                 render()
             }
             .setNeutralButton(tr("Reset sign-in")) { _, _ -> confirmReset(s) }

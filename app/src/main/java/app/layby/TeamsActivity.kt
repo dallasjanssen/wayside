@@ -70,7 +70,7 @@ class TeamsActivity : AppCompatActivity() {
         }
 
         val whole = u.card()
-        addRow(whole, Follow(l.sport, l.slug, l.name, null, l.name, if (l.sport == "f1") 0xFF5A0A12.toInt() else 0xFF262935.toInt()),
+        addRow(whole, Follow(l.sport, l.slug, l.name, null, l.name, if (l.sport == "f1") 0xFF5A0A12.toInt() else 0xFF2B3039.toInt()),
             if (l.sport == "f1") tr("Every session of every weekend") else tr("Every game of the competition"))
         col.addView(whole)
 

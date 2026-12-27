@@ -197,9 +197,37 @@ class CarHubWebClient(onGone: ((String?) -> Unit)? = null) : SafeWebClient(onGon
 }
 
 class CarHubChromeClient(
+    private val ctx: Context,
     private val onShow: ((View, WebChromeClient.CustomViewCallback) -> Unit)? = null,
     private val onHide: (() -> Unit)? = null,
+    /** On the phone: asks the user whether this site may use the location, then calls back. */
+    private val onAskLocation: ((Site?, String, (Boolean) -> Unit) -> Unit)? = null,
+    /** On the phone: opens the file picker for a page's upload button. */
+    private val onPickFiles: ((android.webkit.ValueCallback<Array<android.net.Uri>>, FileChooserParams) -> Boolean)? = null,
 ) : WebChromeClient() {
+    private var told = false
+
+    /** A map or a "near you" page. Only secure pages of a site you allowed get the location; the rest are refused. */
+    override fun onGeolocationPermissionsShowPrompt(origin: String, callback: android.webkit.GeolocationPermissions.Callback) {
+        val site = Sites.load(ctx).firstOrNull { it.matches(origin) }
+        val phone = SiteLocation.phoneAllows(ctx)
+        when {
+            !origin.startsWith("https://") -> callback.invoke(origin, false, false)
+            site?.location == true && phone -> callback.invoke(origin, true, false)
+            onAskLocation != null -> onAskLocation.invoke(site, origin) { ok -> callback.invoke(origin, ok, false) }
+            else -> {
+                callback.invoke(origin, false, false)
+                if (!told) { told = true; android.widget.Toast.makeText(ctx, "To use your location here, open this site once in Wayside on your phone and allow it.", android.widget.Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    override fun onShowFileChooser(webView: WebView, filePathCallback: android.webkit.ValueCallback<Array<android.net.Uri>>, fileChooserParams: FileChooserParams): Boolean {
+        onPickFiles?.let { return it(filePathCallback, fileChooserParams) }
+        android.widget.Toast.makeText(ctx, "Add photos and files from this site in Wayside on your phone.", android.widget.Toast.LENGTH_LONG).show()
+        return false
+    }
+
 
     /** Allows protected (DRM) video — Netflix, Disney+, Prime, DAZN, Sky need this. */
     override fun onPermissionRequest(request: PermissionRequest) {
@@ -216,6 +244,15 @@ class CarHubChromeClient(
         val hide = onHide
         if (hide != null) hide() else super.onHideCustomView()
     }
+}
+
+/** Which sites may use the phone's location, and whether Android lets Wayside read it. */
+object SiteLocation {
+    private val PERMISSIONS = arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+    const val REQUEST = 61
+    fun phoneAllows(c: Context) = PERMISSIONS.any { androidx.core.content.ContextCompat.checkSelfPermission(c, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+    fun ask(a: android.app.Activity) = androidx.core.app.ActivityCompat.requestPermissions(a, PERMISSIONS, REQUEST)
+    fun allow(c: Context, site: Site) = Sites.save(c, Sites.load(c).map { if (it.url == site.url) it.copy(location = true) else it })
 }
 
 /** Receives "now playing" reports from the page (see Js.WATCH_TRACKER). Runs on a background thread. */

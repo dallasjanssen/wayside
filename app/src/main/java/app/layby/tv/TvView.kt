@@ -1,5 +1,6 @@
 package app.layby.tv
 
+import app.layby.Fonts
 import app.layby.tr
 import android.annotation.SuppressLint
 import android.content.Context
@@ -184,7 +185,7 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
             addView(iconButton(R.drawable.ic_back) { post { back() } }, LinearLayout.LayoutParams(dp(48), dp(48)))
             addView(iconButton(R.drawable.ic_home) { home() }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { leftMargin = dp(8) })
             addView(headerTitle.apply {
-                textSize = 21f; setTextColor(TEXT); typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                textSize = 21f; setTextColor(TEXT); typeface = Fonts.bold; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 setPadding(dp(14), 0, dp(8), 0)
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(headerCount.apply { textSize = 13f; setTextColor(MUTED) })
@@ -361,7 +362,7 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
         val name = text("", 15f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val sub = text("", 13f, color = MUTED).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val loc = text("", 12f, color = 0xFF7FA7E8.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        val bar = FrameLayout(context).apply { background = rounded(0xFF2E3040.toInt(), dp(2).toFloat()) }
+        val bar = FrameLayout(context).apply { background = rounded(0xFF20242C.toInt(), dp(2).toFloat()) }
         val fill = View(context).apply { background = rounded(ACCENT, dp(2).toFloat()) }
         val heart = ImageView(context).apply { setImageResource(R.drawable.ic_heart_filled); alpha = 0.8f }
 
@@ -553,7 +554,7 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
             addView(iconButton(R.drawable.ic_back) { post { back() } }, LinearLayout.LayoutParams(dp(48), dp(48)))
             addView(LinearLayout(c).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0)
-                addView(fullTitle.apply { textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                addView(fullTitle.apply { textSize = 19f; setTextColor(Color.WHITE); typeface = Fonts.bold; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
                 addView(fullSub.apply { textSize = 13f; setTextColor(0xFFC9CAD4.toInt()); maxLines = 2 })
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
         }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
@@ -866,7 +867,7 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
     }
 
     private fun progress(f: Float, w: Int): View = FrameLayout(context).apply {
-        background = rounded(0xFF2E3040.toInt(), dp(2).toFloat())
+        background = rounded(0xFF20242C.toInt(), dp(2).toFloat())
         addView(View(context).apply { background = rounded(ACCENT, dp(2).toFloat()) }, FrameLayout.LayoutParams((w * f).toInt(), MATCH))
     }
 
@@ -887,7 +888,7 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
 
     private fun text(t: String, size: Float, bold: Boolean = false, color: Int = TEXT) = newText().apply {
         text = t; textSize = size; setTextColor(color)
-        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        typeface = if (bold) Fonts.bold else Fonts.regular
     }
 
     private fun rounded(color: Int, r: Float) = GradientDrawable().apply { setColor(color); cornerRadius = r }
@@ -904,11 +905,11 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
     companion object {
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
-        private const val BG = 0xFF0E0F14.toInt()
-        private const val CARD = 0xFF1A1C24.toInt()
-        private const val TEXT = 0xFFF0F0F5.toInt()
-        private const val MUTED = 0xFF9C9EAD.toInt()
-        private const val ACCENT = 0xFFE94560.toInt()
+        private const val BG = 0xFF0D0F13.toInt()
+        private const val CARD = 0xFF171A20.toInt()
+        private const val TEXT = 0xFFF3F4F6.toInt()
+        private const val MUTED = 0xFFB3B9C4.toInt()
+        private const val ACCENT = 0xFFF6A723.toInt()
         private const val PLATE_DARK = 0xFF232632.toInt()
         private const val PLATE_LIGHT = 0xFFE9EAEF.toInt()
         private val PLATES = HashMap<String, Int>()

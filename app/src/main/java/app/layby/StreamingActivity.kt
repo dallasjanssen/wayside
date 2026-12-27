@@ -31,7 +31,7 @@ class StreamingActivity : AppCompatActivity() {
         val svc = u.card()
         Sites.load(this).forEach { s ->
             val st = SignIn.state(this, s)
-            u.addRow(svc, u.row(u.icon(url = Sites.iconUrl(s)), s.name,
+            u.addRow(svc, u.row(u.icon(url = Sites.iconUrl(s), res = if (s.discreet) R.drawable.ms_web else 0), s.name,
                 when (st) { SignIn.State.IN -> "✓ " + tr("Signed in") + " · " + Site.shownHost(s.url); SignIn.State.OUT -> tr("Not signed in") + " · " + Site.shownHost(s.url); else -> Site.shownHost(s.url) },
                 null,
                 if (st == SignIn.State.IN) u.pill(tr("Account"), PhoneUi.GREEN) { open(s) } else u.pill(tr("Sign in"), PhoneUi.BLUE) { open(s) },

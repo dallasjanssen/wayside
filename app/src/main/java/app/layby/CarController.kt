@@ -24,7 +24,8 @@ class CarPresentation(ctx: Context, display: Display) : Presentation(ctx, displa
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val v = CarUi(context) // context here has the car screen's size and density
+        // context here has the car screen's size and density; the overlay adds the app's typeface
+        val v = CarUi(android.view.ContextThemeWrapper(context, R.style.WaysideCarText))
         ui = v
         setContentView(v)
         // "Play on the car" was pressed on the phone before connecting: the screensaver starts now (parked only).
@@ -586,7 +587,7 @@ object CarController {
         send(MotionEvent.ACTION_UP, dragX, dragY, dragDown, t + 4)
     }
 
-    fun onScale(factor: Float) {
+    fun onScale(focusX: Float, focusY: Float, factor: Float) {
         if (panMode) {
             val now = SystemClock.uptimeMillis()
             if (factor == 1f || now - lastTurn < 90) return
@@ -594,7 +595,57 @@ object CarController {
             CarFocus.move(if (factor > 1f) "next" else "prev")
             return
         }
-        ui?.web?.zoomBy(factor.coerceIn(0.5f, 2f))
+        val u = ui ?: return
+        // A page that zooms by itself (a map) gets two fingers, as on a phone; any other page is zoomed by the browser.
+        if (u.webFront && u.pageOwnsPinch) pinch(focusX, focusY, factor) else u.web.zoomBy(factor.coerceIn(0.5f, 2f))
+    }
+
+    // ---------- pinch: Android Auto only says "scale by this much", so two fingers are played from it ----------
+
+    private var pinching = false
+    private var pinchDown = 0L
+    private var pinchX = 0f
+    private var pinchY = 0f
+    private var pinchSpan = 0f
+    private val endPinch = Runnable { finishPinch() }
+
+    private fun pinch(focusX: Float, focusY: Float, factor: Float) {
+        if (factor <= 0f || factor == 1f) return
+        val box = ui?.webBox() ?: return
+        finishDrag()
+        if (!pinching) {
+            // The + and - buttons of some cars give no position: the middle of the page then.
+            pinchX = if (box.contains(focusX.toInt(), focusY.toInt())) focusX else box.exactCenterX()
+            pinchY = if (box.contains(focusX.toInt(), focusY.toInt())) focusY else box.exactCenterY()
+            val room = (minOf(pinchX - box.left, box.right - pinchX) * 2 - 8).coerceAtLeast(40f)
+            pinchSpan = if (factor > 1f) room * 0.35f else room * 0.9f
+            pinching = true; pinchDown = SystemClock.uptimeMillis()
+            fingers(MotionEvent.ACTION_DOWN, 1)
+            fingers(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2)
+        }
+        val most = (minOf(pinchX - box.left, box.right - pinchX) * 2 - 4).coerceAtLeast(40f)
+        pinchSpan = (pinchSpan * factor.coerceIn(0.5f, 2f)).coerceIn(24f, most)
+        fingers(MotionEvent.ACTION_MOVE, 2)
+        handler.removeCallbacks(endPinch)
+        // Out of room: lift the fingers, so the next step starts a fresh pinch.
+        if (pinchSpan <= 24f || pinchSpan >= most) finishPinch() else handler.postDelayed(endPinch, 140)
+    }
+
+    private fun finishPinch() {
+        if (!pinching) return
+        handler.removeCallbacks(endPinch)
+        pinching = false
+        fingers(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2)
+        fingers(MotionEvent.ACTION_UP, 1)
+    }
+
+    private fun fingers(action: Int, count: Int) {
+        val root = presentation?.window?.decorView ?: return
+        val props = Array(count) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val at = Array(count) { i -> MotionEvent.PointerCoords().apply { x = pinchX + (if (i == 0) -pinchSpan else pinchSpan) / 2; y = pinchY; pressure = 1f; size = 1f } }
+        val ev = MotionEvent.obtain(pinchDown, SystemClock.uptimeMillis(), action, count, props, at, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        try { root.dispatchTouchEvent(ev) } catch (_: Exception) {}
+        ev.recycle()
     }
 
     private fun finishDrag() {

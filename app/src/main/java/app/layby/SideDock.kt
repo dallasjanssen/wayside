@@ -38,8 +38,8 @@ class SideDock(
 
     private val big = text(40f, bold = true)
     private val line1 = text(18f, bold = true)
-    private val line2 = text(15f, color = 0xFFB8B8C8.toInt())
-    private val line3 = text(15f, color = 0xFFFFC46B.toInt())
+    private val line2 = text(15f, color = 0xFFB3B9C4.toInt())
+    private val line3 = text(15f, color = 0xFFF6A723.toInt())
     private val controls = LinearLayout(ctx).apply { gravity = Gravity.CENTER }
     private val playBtn = button(R.drawable.ms_play) { playPause(); postDelayed({ update() }, 400) }
 
@@ -58,7 +58,7 @@ class SideDock(
         head.addView(title, LayoutParams(0, WRAP, 1f))
         ratio.apply {
             textSize = 13f; setTextColor(Color.WHITE); setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = GradientDrawable().apply { setColor(0xFF1C1C26.toInt()); cornerRadius = dp(14).toFloat() }
+            background = GradientDrawable().apply { setColor(0xFF171A20.toInt()); cornerRadius = dp(14).toFloat() }
             setOnClickListener { onRatio() }
             contentDescription = tr("Change the size of the side panel")
         }
@@ -126,7 +126,7 @@ class SideDock(
 
     private fun button(res: Int, onClick: () -> Unit) = ImageView(context).apply {
         setImageResource(res); scaleType = ImageView.ScaleType.CENTER_INSIDE; setPadding(dp(12), dp(12), dp(12), dp(12))
-        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF1C1C26.toInt()) }
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF171A20.toInt()) }
         setOnClickListener { onClick() }
     }
 

@@ -111,6 +111,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: car-screens, path: grid/ }
+      # The same pictures on the "pictures" branch (one commit, replaced each run), so they can be opened without a download.
+      - name: Save the pictures
+        if: always()
+        run: |
+          sha=$(git rev-parse --short HEAD)
+          cp -r grid /tmp/grid
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q --orphan pictures-tmp && git rm -rqf . && git clean -fdq
+          cp /tmp/grid/* . && git add -A && git commit -qm "Car screens from $sha" && git push -qf origin HEAD:refs/heads/pictures
 
   publish:
     needs: [build, smoke]

@@ -14,8 +14,8 @@ android {
         applicationId = "com.dallas.wayside" // the code keeps the app.layby package, so Layby's updates merge cleanly
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-beta1"
+        versionCode = 2
+        versionName = "1.0.0-beta2"
     }
 
     // Release signing: the key is never stored in the repository. GitHub Actions passes it in from

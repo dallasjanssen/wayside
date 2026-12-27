@@ -108,7 +108,7 @@ class AmbientView(ctx: Context, private val active: () -> Boolean) : View(ctx) {
 
     companion object {
         private const val KEY = "ambient_bg"
-        fun isOn(c: Context) = Prefs.sp(c).getBoolean(KEY, true)
+        fun isOn(c: Context) = Prefs.sp(c).getBoolean(KEY, false)
         fun setOn(c: Context, on: Boolean) = Prefs.sp(c).edit().putBoolean(KEY, on).apply()
     }
 }

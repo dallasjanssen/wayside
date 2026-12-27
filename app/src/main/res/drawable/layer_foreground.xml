@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A parking P whose opening is a play button. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.9" android:scaleY="0.9">
+        <path android:fillColor="#F6A723" android:pathData="M34,27H56A20.5,20.5 0 0 1 56,68H46.5V78A3,3 0 0 1 43.5,81H37A3,3 0 0 1 34,78Z" />
+        <path android:fillColor="#0D0F13" android:pathData="M48.6,38.2A1.8,1.8 0 0 1 51.3,36.7L65.8,45.9A1.9,1.9 0 0 1 65.8,49.1L51.3,58.3A1.8,1.8 0 0 1 48.6,56.8Z" />
+    </group>
+</vector>

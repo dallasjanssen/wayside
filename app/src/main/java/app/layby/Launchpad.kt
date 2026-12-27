@@ -175,7 +175,7 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
             addView(LinearLayout(a).apply {
                 gravity = Gravity.CENTER
                 addView(roundButton(R.drawable.ms_prev, tr("Previous"), p.card2, p.text, 52) { mediaSkip(false) })
-                nowPlayBtn = roundButton(R.drawable.ms_pause, tr("Play/Pause"), p.accentStrong, Color.WHITE, 64) { mediaPlayPause() }
+                nowPlayBtn = roundButton(R.drawable.ms_pause, tr("Play/Pause"), p.accentStrong, Fonts.on(p.accentStrong), 64) { mediaPlayPause() }
                 addView(nowPlayBtn, LayoutParams(dp(64), dp(64)).apply { leftMargin = dp(22); rightMargin = dp(22) })
                 addView(roundButton(R.drawable.ms_next, tr("Next"), p.card2, p.text, 52) { mediaSkip(true) })
             }, lp(top = 10))
@@ -302,7 +302,7 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
         // Sites and phone apps show their own icon over the category's circle, as on the car
         if (key.startsWith("a:")) PhoneApps.info(a, key.removePrefix("a:"))?.icon?.let { d -> (v.tag as? ImageView)?.apply { setImageDrawable(d); imageTintList = null } }
         if (key.startsWith("s:")) Sites.load(a).firstOrNull { it.url == key.removePrefix("s:") }?.let { s ->
-            (v.tag as? ImageView)?.let { iv -> Images.load(Sites.iconUrl(s), iv) { _ -> iv.post { iv.imageTintList = null } } }
+            (v.tag as? ImageView)?.let { iv -> Sites.iconUrl(s)?.let { u -> Images.load(u, iv) { _ -> iv.post { iv.imageTintList = null } } } }
         }
         return v
     }
@@ -366,7 +366,7 @@ class LaunchpadView(private val a: Activity) : LinearLayout(a) {
     private fun section(t: String) = text(t, 17f, p.text, bold = true).apply { setPadding(dp(2), dp(20), 0, dp(2)) }
     private fun icon(res: Int, tint: Int) = ImageView(a).apply { setImageResource(res); imageTintList = ColorStateList.valueOf(tint) }
     private fun text(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(a).apply {
-        text = t; textSize = size; setTextColor(color); if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        text = t; textSize = size; setTextColor(color); if (bold) typeface = Fonts.bold
     }
     private fun round(color: Int, r: Int, stroke: Int = 0) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(r).toFloat(); if (stroke != 0) setStroke(dp(1), stroke)

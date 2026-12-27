@@ -182,7 +182,7 @@ class MainActivity : AppCompatActivity() {
         val bar = nav ?: return
         val p = if (onPad) Look.of(this) else Look.DARK
         bar.removeAllViews()
-        bar.setBackgroundColor(if (onPad) p.card else 0xFF12121B.toInt())
+        bar.setBackgroundColor(if (onPad) p.card else 0xFF0D0F13.toInt())
         window.decorView.setBackgroundColor(if (onPad) p.bg else PhoneUi.BG)
         fun item(label: String, icon: Int, active: Boolean, go: () -> Unit) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -385,6 +385,15 @@ class MainActivity : AppCompatActivity() {
             tr("Battery size, charging target and price, for the estimates"), { startActivity(Intent(this, PauseActivity::class.java)) }, u.chevron()))
         list.addView(yc)
 
+        // ---- Home Assistant button ----
+        list.addView(u.section("Home Assistant button"))
+        val hb = u.card()
+        val set = GarageButton.isSet(this)
+        u.addRow(hb, u.row(u.icon(res = R.drawable.ic_garage), if (set) GarageButton.name(this) else "Garage or door",
+            if (set) "On the car's home and driving screens" + (if (GarageButton.confirm(this)) " · asks for a second tap" else " · works on the first tap")
+            else "A button on the car screen that calls a Home Assistant webhook, parked or driving", { garageDialog() }, u.chevron()))
+        list.addView(hb)
+
         // ---- Settings: what changes how Layby works on the car ----
         list.addView(u.section(tr("Settings")))
         val car = u.card()
@@ -399,7 +408,7 @@ class MainActivity : AppCompatActivity() {
         u.addRow(car, u.row(u.icon(res = R.drawable.ms_apps), tr("Notifications"), tr("Which ones Layby sends"),
             { startActivity(Intent(this, WelcomeActivity::class.java).putExtra(WelcomeActivity.EXTRA_PAGE, WelcomeActivity.P_NOTIFY)) }, u.chevron()))
         val lyricsOn = NowPlaying.hasAccess(this)
-        u.addRow(car, u.row(u.icon(res = R.drawable.ms_lyrics, bg = 0xFF1DB954.toInt()), tr("Music on the car"),
+        u.addRow(car, u.row(u.icon(res = R.drawable.ms_lyrics, bg = 0xFFFFFFFF.toInt()), tr("Music on the car"),
             if (lyricsOn) tr("On · follows what Spotify, YouTube Music or Amazon Music plays") else tr("Tap to allow “notification access”, so Layby can follow what Spotify, YouTube Music or Amazon Music plays"),
             { if (!NowPlaying.openAccessSettings(this)) toast(tr("Open Settings › Notifications › Notification access")) },
             u.pill(if (lyricsOn) tr("On") else tr("Off"), if (lyricsOn) PhoneUi.GREEN else PhoneUi.MUTED, filled = lyricsOn) {
@@ -582,6 +591,32 @@ class MainActivity : AppCompatActivity() {
             .show()
         return true
     }
+
+    private fun garageDialog() {
+        val name = android.widget.EditText(this).apply { hint = "Name, e.g. Garage"; setText(if (GarageButton.isSet(this@MainActivity)) GarageButton.name(this@MainActivity) else "Garage"); setSingleLine() }
+        val url = android.widget.EditText(this).apply {
+            hint = "https://your-address/api/webhook/secret-id"; setText(GarageButton.url(this@MainActivity)); setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val twice = android.widget.CheckBox(this).apply { text = "Ask for a second tap (safer on a bumpy road)"; isChecked = GarageButton.confirm(this@MainActivity) }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0)
+            addView(name); addView(url); addView(twice)
+            addView(ui.note("Treat this address like a key: anyone who has it can press the button. It stays on this phone and is left out of backups."))
+        }
+        val d = AlertDialog.Builder(this).setTitle("Home Assistant button").setView(box)
+            .setPositiveButton("Save", null).setNegativeButton(tr("Cancel"), null)
+            .apply { if (GarageButton.isSet(this@MainActivity)) setNeutralButton(tr("Remove")) { _, _ -> GarageButton.clear(this@MainActivity); garageChanged() } }
+            .show()
+        // Checked before closing, so a wrong address can be corrected.
+        d.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val why = GarageButton.problem(url.text.toString())
+            if (why != null) url.error = why
+            else { GarageButton.save(this, url.text.toString(), name.text.toString(), twice.isChecked); d.dismiss(); garageChanged() }
+        }
+    }
+
+    private fun garageChanged() { CarController.ui?.let { u -> u.post { u.refreshGarage() } }; render() }
 
     private fun openLink(url: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } catch (e: Exception) { toast(tr("Open %1\$s in your browser", url)) }

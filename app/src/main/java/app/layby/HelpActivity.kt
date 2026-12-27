@@ -314,7 +314,7 @@ object Backup {
     private fun dir(c: Context) = File(c.applicationInfo.dataDir, "shared_prefs")
 
     /** Layby's own settings only: not the update check, nor files Android's browser or Google libraries keep. */
-    private fun keep(name: String) = name.endsWith(".xml") && name != "updates.xml" && name != "vpn.xml" && name != "stats.xml" &&
+    private fun keep(name: String) = name.endsWith(".xml") && name != "updates.xml" && name != "vpn.xml" && name != GarageButton.FILE + ".xml" && name != "stats.xml" &&
         !name.startsWith("WebView") && !name.startsWith("com.google") && !name.startsWith("androidx")
 
     /** In the background; [done] runs on the main thread. */

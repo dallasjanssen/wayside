@@ -51,8 +51,22 @@ class MediaServersActivity : AppCompatActivity() {
         col.addView(u.bigButton(tr("Add Emby server"), PhoneUi.BLUE) { add(MediaServers.EMBY) })
         col.addView(u.space(8))
         col.addView(u.bigButton(tr("Add Kodi"), 0xFF17B2E7.toInt()) { addKodi() })
+        col.addView(u.section("Picture quality"))
+        val qc = u.card()
+        val q = MediaServers.quality(this)
+        u.addRow(qc, u.row(u.icon(res = R.drawable.ms_video), MediaServers.QUALITIES.first { it.first == q }.second,
+            "Jellyfin and Emby. Automatic plays the original file on Wi-Fi and asks for a lighter 4 Mbps version on mobile data. A file this phone can't play is always converted.",
+            { pickQuality() }, u.chevron()))
+        col.addView(qc)
         col.addView(u.note(tr("The phone must be able to reach the server: at home on the same Wi-Fi, or anywhere with a public address or a VPN (Plex can also relay). For Kodi, turn on Settings › Services › Control › Allow remote control via HTTP.")))
         col.addView(u.space(24))
+    }
+
+    private fun pickQuality() {
+        val all = MediaServers.QUALITIES
+        AlertDialog.Builder(this).setTitle("Picture quality")
+            .setSingleChoiceItems(all.map { it.second }.toTypedArray(), all.indexOfFirst { it.first == MediaServers.quality(this) }) { d, i -> MediaServers.setQuality(this, all[i].first); d.dismiss(); render() }
+            .setNegativeButton(tr("Cancel"), null).show()
     }
 
     private fun add(kind: String) {

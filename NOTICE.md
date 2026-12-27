@@ -7,6 +7,9 @@ Wayside is a fork of [Layby](https://github.com/macchinina/layby), Copyright (c)
 - AndroidX Media3 (ExoPlayer, HLS, UI)
 - Google Play services Cast framework (Google APIs Terms of Service)
 
+## Typeface
+- [Figtree](https://github.com/erikdkennedy/figtree) by Erik Kennedy, SIL Open Font License 1.1
+
 ## Data and media used at runtime
 - **F1 team radio messages** (from 4.1.0-beta10): 40 short clips made with [CMU Flite](http://www.festvox.org/flite/) and its "awb" voice (free, BSD-style licence in `app/src/main/assets/radio/FLITE_LICENSE.txt`), with a radio effect added; how they are made is in `tools/radio/`.
 - **Channel logos:** looked up from the public [iptv-org database](https://github.com/iptv-org/database)

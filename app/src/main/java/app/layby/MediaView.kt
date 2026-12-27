@@ -33,12 +33,18 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
         playerOrNull = p; playerView.player = p; MediaAudio.explainSilence(p, playerView)
         p.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { report(paused = !isPlaying) }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) { convert() }
+            // A picture whose only soundtracks this phone can't decode (Dolby, DTS): converted, instead of playing silently.
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                val sound = tracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
+                if (sound.isNotEmpty() && sound.none { it.isSupported }) post { convert() }
+            }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return // play() reports the start itself
                 // The item that just ended (or was skipped): report it where it was left, so a finished episode counts as watched.
                 val old = queue.getOrNull(queueIndex); val s = queueServer
                 if (old != null && s != null && !ended) { removeCallbacks(progressTick)
-                    MediaServers.reportStopped(context, s, old.id, if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) old.runTicks / 10_000 else lastPos) }
+                    MediaServers.reportStopped(context, s, old.id, if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) old.runTicks / 10_000 else lastPos, session()) }
                 ended = false; queueIndex = p.currentMediaItemIndex; startReport()
             }
             override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED && !ended) { stopReport(); ended = true } }
@@ -49,11 +55,13 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
     private data class Page(val server: MediaServers.Server?, val parent: MediaServers.Item?)
     private val stack = ArrayList<Page>()
     private var queue: List<MediaServers.Item> = emptyList(); private var queueIndex = 0; private var queueServer: MediaServers.Server? = null
+    private var streams: MutableList<MediaServers.Stream> = ArrayList()
+    private fun session() = streams.getOrNull(queueIndex)?.session
     private var ended = false; private var lastPos = 0L
     private val progressTick = object : Runnable { override fun run() { report(paused = playerOrNull?.isPlaying != true); postDelayed(this, 15_000) } }
 
     init {
-        setBackgroundColor(0xFF12121A.toInt())
+        setBackgroundColor(0xFF0D0F13.toInt())
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(playerView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
@@ -111,7 +119,7 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
         val servers = MediaServers.all(context)
         if (servers.isEmpty()) {
             listBox.addView(text(tr("My media"), 22f, bold = true))
-            listBox.addView(text(tr("Watch and listen to your own Plex, Jellyfin, Emby or Kodi library here. On the phone, open Layby › My media and sign in to your server."), 15f, 0xFFB8B8C8.toInt()).apply { setPadding(0, dp(10), 0, 0) })
+            listBox.addView(text(tr("Watch and listen to your own Plex, Jellyfin, Emby or Kodi library here. On the phone, open Layby › My media and sign in to your server."), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) })
             return
         }
         // nowPlaying strip: music still playing in the background
@@ -124,7 +132,7 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
         }
         val parent = page.parent
         listBox.addView(text(parent?.name ?: s.name, 22f, bold = true))
-        listBox.addView(text(tr("Loading…"), 14f, 0xFF9C9EAD.toInt()).apply { tag = "loading" })
+        listBox.addView(text(tr("Loading…"), 14f, 0xFFB3B9C4.toInt()).apply { tag = "loading" })
         Net.io.execute {
             try {
                 if (parent == null) {
@@ -145,7 +153,7 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
                     post {
                         if (stack.lastOrNull() != page) return@post
                         listBox.findViewWithTag<View>("loading")?.let { listBox.removeView(it) }
-                        if (kids.isEmpty()) { listBox.addView(text(tr("Nothing here yet."), 15f, 0xFFB8B8C8.toInt())); return@post }
+                        if (kids.isEmpty()) { listBox.addView(text(tr("Nothing here yet."), 15f, 0xFFB3B9C4.toInt())); return@post }
                         val playable = kids.filter { !it.isFolder }
                         if (playable.isNotEmpty() && playable.all { isAudio(it) }) {
                             // an album: one row per song, tap to play from there
@@ -173,8 +181,8 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
         stopReport()
         queue = list; queueIndex = index; queueServer = s; ended = false
         val p = player
-        p.setMediaItems(list.map { MediaItem.Builder().setUri(MediaServers.streamUrl(s, it)).setMediaId(it.id)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(it.name).setArtist(it.sub).build()).build() }, index,
+        streams = list.map { MediaServers.stream(context, s, it) }.toMutableList()
+        p.setMediaItems(list.mapIndexed { i, it -> mediaItem(it, streams[i]) }, index,
             list[index].posTicks.takeIf { t -> t > 0 && (list[index].runTicks == 0L || t < list[index].runTicks - 300_000_000) }?.div(10_000) ?: 0L)
         p.prepare(); p.playWhenReady = true
         if (!isAudio(list[index])) { scroll.visibility = GONE; playerView.visibility = VISIBLE }
@@ -182,13 +190,36 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
         startReport()
     }
 
+    private fun mediaItem(it: MediaServers.Item, st: MediaServers.Stream) = MediaItem.Builder().setUri(st.url).setMediaId(it.id)
+        .apply { if (st.session != null) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8) }
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(it.name).setArtist(it.sub).build()).build()
+
+    /** The original can't be played here: the server converts it, from the same spot. Once per title; music never needs it. */
+    private fun convert() {
+        val p = playerOrNull ?: return; val s = queueServer ?: return; val it = queue.getOrNull(queueIndex) ?: return
+        if (session() != null || queueIndex >= streams.size || !MediaServers.canTranscode(s, it)) return
+        val at = p.currentPosition.coerceAtLeast(0); val go = p.playWhenReady
+        val st = MediaServers.stream(context, s, it, convert = true)
+        streams[queueIndex] = st
+        p.replaceMediaItem(queueIndex, mediaItem(it, st))
+        p.seekTo(queueIndex, at); p.prepare(); p.playWhenReady = go
+    }
+
+    /** From the home's Continue watching: plays it at once; Back leads to the server's page. */
+    fun playItem(s: MediaServers.Server, it: MediaServers.Item) {
+        stack.clear(); if (MediaServers.all(context).size > 1) stack += Page(null, null)
+        stack += Page(s, null)
+        play(s, listOf(it), 0)
+    }
+
     private fun startReport() { val s = queueServer ?: return; val it = queue.getOrNull(queueIndex) ?: return; ended = false
-        MediaServers.reportStart(context, s, it.id, playerOrNull?.currentPosition ?: 0); removeCallbacks(progressTick); postDelayed(progressTick, 15_000) }
+        MediaServers.reportStart(context, s, it.id, playerOrNull?.currentPosition ?: 0, session()); removeCallbacks(progressTick); postDelayed(progressTick, 15_000) }
     private fun report(paused: Boolean) { val s = queueServer ?: return; val it = queue.getOrNull(queueIndex) ?: return; val p = playerOrNull ?: return
         if (ended) return; lastPos = p.currentPosition
-        MediaServers.reportProgress(context, s, it.id, p.currentPosition, paused) }
+        MediaServers.reportProgress(context, s, it.id, p.currentPosition, paused, session()) }
     private fun stopReport() { val s = queueServer ?: return; val it = queue.getOrNull(queueIndex) ?: return; val p = playerOrNull ?: return
-        removeCallbacks(progressTick); if (ended) return; ended = true; MediaServers.reportStopped(context, s, it.id, p.currentPosition) }
+        removeCallbacks(progressTick); if (ended) return; ended = true; MediaServers.reportStopped(context, s, it.id, p.currentPosition, session())
+        postDelayed({ MediaResume.refresh(context, force = true) { CarController.ui?.let { u -> if (u.homeView.visibility == VISIBLE) u.rebuildHome() } } }, 1500) }
 
     // ---------- pieces ----------
     private fun posterRow(s: MediaServers.Server, list: List<MediaServers.Item>): View {
@@ -210,21 +241,21 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
     private fun poster(s: MediaServers.Server, m: MediaServers.Item, siblings: List<MediaServers.Item>): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         val wide = m.type == "Episode" || isAudio(m) || m.type == "MusicAlbum"
-        val frame = FrameLayout(context).apply { background = GradientDrawable().apply { setColor(0xFF2A2A3A.toInt()); cornerRadius = dp(10).toFloat() }; clipToOutline = true }
+        val frame = FrameLayout(context).apply { background = GradientDrawable().apply { setColor(0xFF20242C.toInt()); cornerRadius = dp(10).toFloat() }; clipToOutline = true }
         frame.addView(text(m.name, 13f, bold = true).apply { gravity = Gravity.CENTER; setPadding(dp(6), 0, dp(6), 0) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         frame.addView(ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; Images.load(MediaServers.imageUrl(s, m), this) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        if (m.runTicks > 0 && m.posTicks > 0) frame.addView(View(context).apply { setBackgroundColor(0xFF00A4DC.toInt()) },
+        if (m.runTicks > 0 && m.posTicks > 0) frame.addView(View(context).apply { setBackgroundColor(0xFFF6A723.toInt()) },
             LayoutParams((dp(130) * (m.posTicks.toFloat() / m.runTicks)).toInt().coerceAtLeast(dp(4)), dp(4), Gravity.BOTTOM))
         addView(frame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, if (wide) dp(110) else dp(190)))
         addView(text(m.seriesName?.takeIf { m.type == "Episode" } ?: m.name, 13f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0) })
         val sub = if (m.type == "Episode") m.name else m.sub
-        if (sub.isNotBlank()) addView(text(sub, 12f, 0xFF9C9EAD.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        if (sub.isNotBlank()) addView(text(sub, 12f, 0xFFB3B9C4.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         setOnClickListener { _ -> open(s, m, siblings) }
     }
 
     private fun nowPlayingRow(): View = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        background = GradientDrawable().apply { setColor(0xFF1B3A4B.toInt()); cornerRadius = dp(12).toFloat() }
+        background = GradientDrawable().apply { setColor(0xFF20242C.toInt()); cornerRadius = dp(12).toFloat() }
         setPadding(dp(14), dp(10), dp(14), dp(10))
         addView(text("♫  " + title, 15f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         addView(text(if (isPlaying) "❚❚" else "▶", 18f, bold = true).apply { setPadding(dp(16), 0, dp(8), 0); setOnClickListener { playPause(); render() } })
@@ -236,16 +267,16 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
 
     private fun listRow(title: String, sub: String?, onClick: () -> Unit): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply { setColor(0xFF1C1C26.toInt()); cornerRadius = dp(12).toFloat() }
+        background = GradientDrawable().apply { setColor(0xFF171A20.toInt()); cornerRadius = dp(12).toFloat() }
         setPadding(dp(16), dp(12), dp(16), dp(12))
         addView(text(title, 17f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        if (sub != null) addView(text(sub, 13f, 0xFF9C9EAD.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        if (sub != null) addView(text(sub, 13f, 0xFFB3B9C4.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
     }
 
     private fun text(t: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(context).apply {
-        text = t; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
+        text = t; textSize = size; setTextColor(color); if (bold) typeface = Fonts.bold
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

@@ -38,7 +38,7 @@ object MediaServers {
         ?: java.util.UUID.randomUUID().toString().also { Prefs.sp(c).edit().putString("media_device_id", it).apply() }
 
     private fun authHeader(c: Context, token: String? = null) =
-        "MediaBrowser Client=\"Layby\", Device=\"${Build.MODEL.replace("\"", "")}\", DeviceId=\"${deviceId(c)}\", Version=\"${Updates.current(c)}\"" + (token?.let { ", Token=\"$it\"" } ?: "")
+        "MediaBrowser Client=\"Wayside\", Device=\"${Build.MODEL.replace("\"", "")}\", DeviceId=\"${deviceId(c)}\", Version=\"${Updates.current(c)}\"" + (token?.let { ", Token=\"$it\"" } ?: "")
 
     /** "nas.local:8096" → "http://nas.local:8096"; no trailing slash. */
     fun normalise(address: String): String {
@@ -129,19 +129,65 @@ object MediaServers {
     fun imageUrl(s: Server, it: Item, height: Int = 360): String? =
         if (s.kind == KODI) it.imageTag?.let { "${s.url}/image/${Uri.encode(it)}" } else if (s.kind == PLEX) it.imageTag?.let { "${s.url}/photo/:/transcode?width=${height * 2 / 3}&height=$height&minSize=1&url=${Uri.encode(it)}&X-Plex-Token=${s.token}" } else if (it.imageTag == null) null else "${s.url}/Items/${it.id}/Images/Primary?maxHeight=$height&quality=85&tag=${it.imageTag}&api_key=${s.token}"
 
-    /** A direct stream the phone's player can open (the server sends the file as it is; no transcoding). */
-    fun streamUrl(s: Server, it: Item): String =
+    /** A wide picture for the home's row: an episode's own still, else the film's backdrop. Null = use the poster. */
+    fun wideImageUrl(s: Server, it: Item): String? = when {
+        s.kind != JELLYFIN && s.kind != EMBY -> null
+        it.type == "Episode" -> null
+        else -> "${s.url}/Items/${it.id}/Images/Backdrop?maxWidth=480&quality=80&api_key=${s.token}"
+    }
+
+    /** What the player opens: the file as it is, or a lighter version the server makes on the way ([session] set). */
+    class Stream(val url: String, val session: String? = null)
+
+    // ---- quality ----
+    private const val QUALITY = "media_quality"
+    /** Settings value to what it means; numbers are kbit/s. */
+    val QUALITIES = listOf("auto" to "Automatic", "original" to "Original file", "8000" to "High · 8 Mbps", "4000" to "Medium · 4 Mbps", "2000" to "Low · 2 Mbps")
+    fun quality(c: Context): String = Prefs.sp(c).getString(QUALITY, "auto").takeIf { q -> QUALITIES.any { it.first == q } } ?: "auto"
+    fun setQuality(c: Context, q: String) = Prefs.sp(c).edit().putString(QUALITY, q).apply()
+
+    /** The bitrate to ask for in kbit/s, or null for the original file. Pure, for tests. */
+    internal fun kbps(quality: String, metered: Boolean): Int? = when (quality) { "original" -> null; "auto" -> if (metered) 4000 else null; else -> quality.toIntOrNull() }
+    private fun metered(c: Context) = try { c.getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered } catch (_: Exception) { true }
+
+    fun canTranscode(s: Server, it: Item) = (s.kind == JELLYFIN || s.kind == EMBY) && it.mediaType != "Audio" && it.type != "Audio"
+
+    /** [convert]: the phone couldn't play the original, so the server converts it whatever the setting. */
+    fun stream(c: Context, s: Server, it: Item, convert: Boolean = false): Stream {
+        if (!canTranscode(s, it)) return Stream(streamUrl(s, it))
+        val kbps = kbps(quality(c), metered(c)) ?: if (convert) 8000 else return Stream(streamUrl(s, it))
+        val session = java.util.UUID.randomUUID().toString().replace("-", "")
+        return Stream(hlsUrl(s.url, it.id, s.token, deviceId(c), session, kbps), session)
+    }
+
+    /** HLS in H.264 with stereo AAC: every phone plays it. H.264 that already fits is passed on without converting. */
+    internal fun hlsUrl(base: String, id: String, token: String, device: String, session: String, kbps: Int): String =
+        "$base/Videos/$id/master.m3u8?MediaSourceId=$id&api_key=$token&DeviceId=$device&PlaySessionId=$session" +
+            "&VideoCodec=h264&AudioCodec=aac&TranscodingMaxAudioChannels=2&SegmentContainer=ts" +
+            "&VideoBitrate=${(kbps - 192) * 1000}&AudioBitrate=192000&MaxWidth=${if (kbps >= 8000) 1920 else 1280}"
+
+    /** Tells the server it can stop converting, so it doesn't work on for nobody. */
+    fun stopConverting(c: Context, s: Server, session: String) {
+        val url = "${s.url}/Videos/ActiveEncodings?deviceId=${deviceId(c)}&playSessionId=$session"
+        Net.io.execute { try { call(c, "DELETE", url, s.token) } catch (_: Exception) {} }
+    }
+
+    /** The file as it is, which the phone's player opens directly. */
+    private fun streamUrl(s: Server, it: Item): String =
         if (s.kind == KODI) "${s.url}/vfs/${Uri.encode(it.part ?: "")}" else if (s.kind == PLEX) (it.part?.takeIf { p -> p.isNotBlank() }?.let { p -> "${s.url}$p?X-Plex-Token=${s.token}" } ?: "") else if (it.mediaType == "Audio" || it.type == "Audio") "${s.url}/Audio/${it.id}/stream?static=true&api_key=${s.token}"
         else "${s.url}/Videos/${it.id}/stream?static=true&api_key=${s.token}"
 
     // ---- telling the server what's playing, so "continue watching" stays in step on your TV too ----
-    fun reportStart(c: Context, s: Server, id: String, posMs: Long) = report(c, s, "/Sessions/Playing", id, posMs, false)
-    fun reportProgress(c: Context, s: Server, id: String, posMs: Long, paused: Boolean) = report(c, s, "/Sessions/Playing/Progress", id, posMs, paused)
-    fun reportStopped(c: Context, s: Server, id: String, posMs: Long) = report(c, s, "/Sessions/Playing/Stopped", id, posMs, false)
-    private fun report(c: Context, s: Server, path: String, id: String, posMs: Long, paused: Boolean) {
+    fun reportStart(c: Context, s: Server, id: String, posMs: Long, session: String? = null) = report(c, s, "/Sessions/Playing", id, posMs, false, session)
+    fun reportProgress(c: Context, s: Server, id: String, posMs: Long, paused: Boolean, session: String? = null) = report(c, s, "/Sessions/Playing/Progress", id, posMs, paused, session)
+    fun reportStopped(c: Context, s: Server, id: String, posMs: Long, session: String? = null) {
+        report(c, s, "/Sessions/Playing/Stopped", id, posMs, false, session)
+        if (session != null) stopConverting(c, s, session)
+    }
+    private fun report(c: Context, s: Server, path: String, id: String, posMs: Long, paused: Boolean, session: String?) {
         if (s.kind == KODI) { if (path.endsWith("Stopped")) Kodi.saveResume(c, s, id, posMs); return }
         if (s.kind == PLEX) { Plex.timeline(c, s, id, posMs, if (path.endsWith("Stopped")) "stopped" else if (paused) "paused" else "playing"); return }
-        val body = JSONObject().put("ItemId", id).put("PositionTicks", posMs * 10_000).put("IsPaused", paused).put("CanSeek", true).put("PlayMethod", "DirectStream")
+        val body = JSONObject().put("ItemId", id).put("PositionTicks", posMs * 10_000).put("IsPaused", paused).put("CanSeek", true).put("PlayMethod", if (session != null) "Transcode" else "DirectStream").apply { if (session != null) put("PlaySessionId", session) }
         Net.io.execute { try { call(c, "POST", s.url + path, s.token, body) } catch (e: Exception) {} }
     }
 }

@@ -254,7 +254,7 @@ class BooksView(ctx: Context) : FrameLayout(ctx) {
     private fun chip(t: String, on: Boolean, onClick: () -> Unit) = TextView(context).apply {
         text = t; textSize = 14f; setTypeface(typeface, Typeface.BOLD)
         setTextColor(if (on) Color.BLACK else Color.WHITE)
-        background = rounded(if (on) 0xFFFFC46B.toInt() else 0x33FFFFFF, 999)
+        background = rounded(if (on) 0xFFF6A723.toInt() else 0x33FFFFFF, 999)
         setPadding(dp(14), dp(8), dp(14), dp(8))
         setOnClickListener { onClick() }
     }
@@ -433,7 +433,7 @@ class BooksView(ctx: Context) : FrameLayout(ctx) {
         v.scaleType = ImageView.ScaleType.FIT_CENTER
         val pad = dp(if (big) 14 else 11); v.setPadding(pad, pad, pad, pad)
         v.setColorFilter(if (big) Color.BLACK else Color.WHITE)
-        v.background = rounded(if (big) 0xFFFFC46B.toInt() else 0x33FFFFFF, 999)
+        v.background = rounded(if (big) 0xFFF6A723.toInt() else 0x33FFFFFF, 999)
     }
 
     /** A Material Symbols icon on the left of a text button. */

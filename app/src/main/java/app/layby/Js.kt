@@ -345,4 +345,8 @@ object Js {
  if(e.form){ try{ if(e.form.requestSubmit) e.form.requestSubmit(); else e.form.submit(); }catch(x){} }
  return true;
 })(${JSONObject.quote(text)})"""
+
+    /** Does the page do its own zooming (maps and web apps switch the browser's zoom off)? */
+    const val OWNS_PINCH = """(function(){var m=document.querySelector('meta[name=viewport]');var c=m?(m.getAttribute('content')||'').replace(/\s/g,'').toLowerCase():'';
+return /user-scalable=(no|0)/.test(c)||/maximum-scale=1(\.0*)?(,|$)/.test(c);})()"""
 }

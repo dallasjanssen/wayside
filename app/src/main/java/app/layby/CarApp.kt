@@ -175,7 +175,7 @@ class BrowserScreen(carContext: CarContext, private val simple: Boolean = false)
 
     override fun onClick(x: Float, y: Float) = CarController.onClick(x, y)
     override fun onScroll(distanceX: Float, distanceY: Float) = CarController.onScroll(distanceX, distanceY)
-    override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) = CarController.onScale(scaleFactor)
+    override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) = CarController.onScale(focusX, focusY, scaleFactor)
     override fun onFling(velocityX: Float, velocityY: Float) = CarController.onFling(velocityX, velocityY)
 
     // ---------- speed (to hide the picture while moving) ----------

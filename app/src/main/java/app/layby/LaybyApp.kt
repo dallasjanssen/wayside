@@ -17,6 +17,7 @@ class LaybyApp : Application() {
         try { Pause.restore(this) } catch (_: Exception) {}
         try { CrashLog.install(this) } catch (_: Exception) {}
         L10n.init(this)
+        Fonts.init(this)
         Updates.schedule(this) // new versions are announced even when Layby isn't opened
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(a: Activity) { note(a, "started") }

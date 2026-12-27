@@ -24,6 +24,9 @@ class PhoneWebActivity : AppCompatActivity() {
         WebSetup.setDesktop(web, Sites.desktopFor(intent.getStringExtra("url") ?: "", intent.getBooleanExtra("desktop", false)))
         web.webViewClient = CarHubWebClient { finish() } // the web engine was ended: close rather than show a dead page
         web.webChromeClient = CarHubChromeClient(
+            applicationContext,
+            onAskLocation = ::askLocation,
+            onPickFiles = ::pickFiles,
             onShow = { v, _ -> root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) },
             onHide = { if (root.childCount > 1) root.removeViewAt(1) },
         )
@@ -40,6 +43,54 @@ class PhoneWebActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
         })
+    }
+
+    // ---------- a site asks where you are ----------
+
+    private var locationAnswer: ((Boolean) -> Unit)? = null
+
+    private fun askLocation(site: Site?, origin: String, answer: (Boolean) -> Unit) {
+        // Only the site this page was opened for, not whatever an ad or a frame on it asks.
+        if (site == null || Site.baseHost(web.url.orEmpty()) != Site.baseHost(origin)) { answer(false); return }
+        if (site.location) { if (SiteLocation.phoneAllows(this)) answer(true) else { locationAnswer = answer; SiteLocation.ask(this) }; return }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Let ${site.name} use your location?")
+            .setMessage("It can see where you are while it is open, here and on the car screen. You can switch this off in Streaming services.")
+            .setPositiveButton(tr("Allow")) { _, _ ->
+                SiteLocation.allow(this, site)
+                if (SiteLocation.phoneAllows(this)) answer(true) else { locationAnswer = answer; SiteLocation.ask(this) }
+            }
+            .setNegativeButton("Don't allow") { _, _ -> answer(false) }
+            .setOnCancelListener { answer(false) }
+            .show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == SiteLocation.REQUEST) { locationAnswer?.invoke(SiteLocation.phoneAllows(this)); locationAnswer = null }
+    }
+
+    // ---------- a site's upload button ----------
+
+    private var filesAnswer: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
+    private val picker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        filesAnswer?.onReceiveValue(picked(r.resultCode, r.data)); filesAnswer = null
+    }
+
+    private fun picked(code: Int, data: android.content.Intent?): Array<android.net.Uri>? {
+        if (code != RESULT_OK || data == null) return null
+        data.clipData?.let { c -> if (c.itemCount > 0) return Array(c.itemCount) { i -> c.getItemAt(i).uri } }
+        return data.data?.let { arrayOf(it) }
+    }
+
+    private fun pickFiles(answer: android.webkit.ValueCallback<Array<android.net.Uri>>, params: android.webkit.WebChromeClient.FileChooserParams): Boolean {
+        filesAnswer?.onReceiveValue(null)
+        filesAnswer = answer
+        return try {
+            val i = params.createIntent()
+            if (params.mode == android.webkit.WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true)
+            picker.launch(i); true
+        } catch (_: Exception) { filesAnswer = null; false }
     }
 
     override fun onSupportNavigateUp(): Boolean { finish(); return true }

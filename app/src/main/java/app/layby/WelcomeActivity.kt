@@ -1,15 +1,11 @@
 package app.layby
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -19,7 +15,6 @@ import androidx.appcompat.app.AppCompatActivity
 import app.layby.core.CarKind
 import app.layby.core.Family
 import app.layby.core.Permissions
-import kotlin.random.Random
 
 /**
  * The first time Layby opens (5.0, 8 steps, Skip on every page; existing users don't see it again):
@@ -99,7 +94,6 @@ class WelcomeActivity : AppCompatActivity() {
     // ---------- 1 · welcome ----------
 
     private fun welcome() {
-        content.addView(PopcornView(this), FrameLayout.LayoutParams(MATCH, MATCH))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(u.dp(28), u.dp(40), u.dp(28), u.dp(32)) }
         col.addView(FrameLayout(this).apply {
             addView(ImageView(context).apply { setImageResource(R.drawable.layer_background) }, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -313,56 +307,10 @@ class WelcomeActivity : AppCompatActivity() {
             c.startActivity(Intent(c, WelcomeActivity::class.java))
         }
         fun shouldShow(c: Context) = !Prefs.sp(c).getBoolean(DONE_5, false)
-        private const val NAVY = 0xFF0F1B3D.toInt()
+        private const val NAVY = 0xFF0D0F13.toInt()
         private const val CREAM = 0xFFF6EBD3.toInt()
         private const val POPCORN = 0xFFFFC94A.toInt()
         private const val MATCH = FrameLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = FrameLayout.LayoutParams.WRAP_CONTENT
-    }
-}
-
-/** Popcorn falling slowly behind the welcome: little clusters of cream and yellow puffs, turning as they fall. */
-private class PopcornView(c: Context) : View(c) {
-    private class Kernel(var x: Float, var y: Float, val speed: Float, val size: Float, var angle: Float, val spin: Float, val warm: Boolean)
-    private val kernels = ArrayList<Kernel>()
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rnd = Random(7)
-    private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 1000; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
-        addUpdateListener { step(); invalidate() }
-    }
-    private var last = 0L
-
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        kernels.clear()
-        val d = resources.displayMetrics.density
-        repeat(22) { kernels += Kernel(rnd.nextFloat() * w, rnd.nextFloat() * h, (30 + rnd.nextFloat() * 50) * d, (7 + rnd.nextFloat() * 8) * d,
-            rnd.nextFloat() * 360f, (rnd.nextFloat() - 0.5f) * 90f, rnd.nextBoolean()) }
-    }
-
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); last = 0L; anim.start() }
-    override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
-
-    private fun step() {
-        val now = System.nanoTime(); val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.05f); last = now
-        for (k in kernels) {
-            k.y += k.speed * dt; k.angle += k.spin * dt
-            if (k.y - k.size * 2 > height) { k.y = -k.size * 2; k.x = rnd.nextFloat() * width }
-        }
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        canvas.drawColor(0xFF0F1B3D.toInt())
-        for (k in kernels) {
-            canvas.save(); canvas.translate(k.x, k.y); canvas.rotate(k.angle)
-            val s = k.size
-            paint.color = if (k.warm) 0x55FFC94A else 0x55F6EBD3
-            canvas.drawCircle(-s * 0.55f, 0f, s * 0.7f, paint)
-            canvas.drawCircle(s * 0.55f, -s * 0.15f, s * 0.75f, paint)
-            canvas.drawCircle(0f, -s * 0.6f, s * 0.65f, paint)
-            paint.color = if (k.warm) 0x88FFE3A0.toInt() else 0x88FFFFFF.toInt()
-            canvas.drawCircle(0f, s * 0.15f, s * 0.45f, paint)
-            canvas.restore()
-        }
     }
 }
