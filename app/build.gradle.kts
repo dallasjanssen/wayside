@@ -14,8 +14,8 @@ android {
         applicationId = "com.dallas.wayside"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.0-beta6"
+        versionCode = 7
+        versionName = "1.0.0-beta7"
     }
 
     // Release signing: the key is never stored in the repository. GitHub Actions passes it in from
