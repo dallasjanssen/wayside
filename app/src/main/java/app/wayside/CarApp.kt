@@ -131,8 +131,13 @@ class BrowserScreen(carContext: CarContext, private val simple: Boolean = false)
         fun act(title: String, onClick: () -> Unit) =
             Action.Builder().setTitle(title).setOnClickListener { onClick() }.build()
 
-        // Android Auto requires at least one button here; the real controls are in CarHub's own sidebar.
+        // Android Auto draws these itself, on top of everything, so they stay reachable when its floating bar covers
+        // part of Wayside or a full-screen video has hidden Wayside's own sidebar. Back always leads out of a video.
+        val back = Action.Builder()
+            .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_back)).build())
+            .setOnClickListener { CarController.back() }.build()
         val strip = ActionStrip.Builder()
+            .addAction(back)
             .addAction(act("⌂") { CarController.home() })
             .build()
 
@@ -154,6 +159,9 @@ class BrowserScreen(carContext: CarContext, private val simple: Boolean = false)
     }
     /** Android Auto covers part of the screen (a side panel with the media card or a widget): fit inside the rest. */
     override fun onVisibleAreaChanged(visibleArea: android.graphics.Rect) = CarController.setVisibleArea(visibleArea)
+
+    /** The part nothing of Android Auto's ever floats over, including what only shows now and then. */
+    override fun onStableAreaChanged(stableArea: android.graphics.Rect) = CarController.setStableArea(stableArea)
 
     override fun onClick(x: Float, y: Float) = CarController.onClick(x, y)
     override fun onScroll(distanceX: Float, distanceY: Float) = CarController.onScroll(distanceX, distanceY)

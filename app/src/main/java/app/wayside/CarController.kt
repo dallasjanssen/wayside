@@ -53,7 +53,26 @@ object CarController {
      */
     fun setVisibleArea(r: android.graphics.Rect) {
         visibleArea = android.graphics.Rect(r)
+        appContext?.let { CarLog.add(it, "car area visible ${r.toShortString()}") }
         handler.post { applyVisibleArea() }
+    }
+
+    private var stableArea: android.graphics.Rect? = null
+
+    fun setStableArea(r: android.graphics.Rect) {
+        stableArea = android.graphics.Rect(r)
+        appContext?.let { CarLog.add(it, "car area stable ${r.toShortString()}") }
+        handler.post { applyVisibleArea() }
+    }
+
+    /**
+     * The visible area, also kept above a bar along the bottom that only the stable area reports (a floating bar).
+     * Only the bottom: hosts report the stable area narrower for their own buttons elsewhere.
+     */
+    private fun freeArea(): android.graphics.Rect? {
+        val s = stableArea?.takeIf { !it.isEmpty } ?: return visibleArea
+        val v = visibleArea?.takeIf { !it.isEmpty } ?: android.graphics.Rect(0, 0, w, h)
+        return android.graphics.Rect(v.left, v.top, v.right, minOf(v.bottom, s.bottom))
     }
 
     /** Settings › Car screen margins changed: apply them now. */
@@ -61,10 +80,9 @@ object CarController {
 
     private fun applyVisibleArea() {
         val v = presentation?.uiOrNull ?: return
-        val p = paddingFor(w, h, v.resources.displayMetrics.density, Prefs.carMargins(v.context), visibleArea)
+        val p = paddingFor(w, h, v.resources.displayMetrics.density, Prefs.carMargins(v.context), freeArea())
         if (v.paddingLeft != p.left || v.paddingTop != p.top || v.paddingRight != p.right || v.paddingBottom != p.bottom) {
-            v.setPadding(p.left, p.top, p.right, p.bottom)
-            v.post { v.refreshVideoArea() } // a full-screen video follows what Android Auto covers now
+            v.setPadding(p.left, p.top, p.right, p.bottom) // a full-screen video follows too
         }
     }
 
@@ -136,9 +154,9 @@ object CarController {
                 // The old picture couldn't follow the new screen: start a fresh one instead of a frozen or black screen.
                 Log.e(TAG, "Resize failed, recreating", e)
                 Perf.resizeErrors++
-                val keepOwner = owner; val keepArea = visibleArea
+                val keepOwner = owner; val keepArea = visibleArea; val keepStable = stableArea
                 release(); owner = keepOwner
-                visibleArea = keepArea // same car: Android Auto won't tell us its side panel again
+                visibleArea = keepArea; stableArea = keepStable // same car: Android Auto won't tell us its side panel again
                 vd = null
             }
         }
@@ -219,7 +237,7 @@ object CarController {
     private var sessionStart = 0L
 
     fun release() {
-        visibleArea = null // the next car tells its own
+        visibleArea = null; stableArea = null // the next car tells its own
         pendingUi = null; simpleKind = "web"
         stopDrivingWatch()
         // Ending the session must not depend on the car screen's view still being there.

@@ -80,7 +80,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     init {
         setBackgroundColor(BG)
-        clipToPadding = false // a full-screen video may reach under thin bands of Android Auto's buttons (refreshVideoArea)
         setupWeb(web)
         home.setBackgroundColor(BG)
         home.addView(homeContent, FrameLayout.LayoutParams(MATCH, WRAP))
@@ -458,7 +457,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     /**
      * Fill button: the page's video fills the WHOLE car screen — the sidebar and the page's title bar step aside
-     * too, like a site's own full screen. A faint ✕ in the corner or the car's back button bring them back.
+     * too, like a site's own full screen. A ✕ in the corner or the car's back button bring them back.
      */
     fun toggleFill() {
         if (home.visibility == VISIBLE) return
@@ -476,7 +475,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private var webFull = false
     private val fillExit by lazy {
         TextView(context).apply {
-            text = "✕"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; alpha = 0.45f; visibility = GONE
+            text = "✕"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; alpha = 0.8f; visibility = GONE
             background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
             contentDescription = tr("Exit full screen")
             setOnClickListener { webFill(false) }
@@ -490,7 +489,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
      */
     private val fillZoom by lazy {
         android.widget.ImageView(context).apply {
-            setImageResource(R.drawable.ic_fill); setPadding(dp(10), dp(10), dp(10), dp(10)); alpha = 0.45f; visibility = GONE
+            setImageResource(R.drawable.ic_fill); setPadding(dp(10), dp(10), dp(10), dp(10)); alpha = 0.8f; visibility = GONE
             background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
             contentDescription = tr("How the video fits the screen")
             setOnClickListener { nextFit() }
@@ -508,28 +507,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         fillExit.visibility = if (on) VISIBLE else GONE
         fillZoom.visibility = if (on) VISIBLE else GONE
         if (on) { fillExit.bringToFront(); fillZoom.bringToFront(); applyFit(fitMode(), label = false) }
-        refreshVideoArea()
-    }
-
-    /**
-     * 5.0: a full-screen video (the site's own, Wayside's fill, Live TV) uses the whole car screen on big screens: it
-     * goes under thin bands of Android Auto's buttons, but never under its rail or the user's margins
-     * (core.VideoArea). Called when a video goes full screen and when Android Auto changes what it covers.
-     */
-    fun refreshVideoArea() {
-        val pad = intArrayOf(paddingLeft, paddingTop, paddingRight, paddingBottom)
-        val d = resources.displayMetrics.density
-        val user = Prefs.carMargins(context).map { (it * d).toInt() }.toIntArray()
-        val ins = app.wayside.core.VideoArea.insets(width, height, d, pad, user)
-        fun place(v: View, on: Boolean, left: Int) {
-            val lp = v.layoutParams as? FrameLayout.LayoutParams ?: return
-            if (on) { lp.leftMargin = ins[0] - pad[0]; lp.topMargin = ins[1] - pad[1]; lp.rightMargin = ins[2] - pad[2]; lp.bottomMargin = ins[3] - pad[3] }
-            else { lp.leftMargin = left; lp.rightMargin = 0; lp.bottomMargin = 0 }
-            v.layoutParams = lp
-        }
-        if (fullscreen.visibility == VISIBLE) place(fullscreen, true, 0)
-        if (webFull) place(web, true, 0)
-        if (tvIsFull) place(tv, true, 0)
     }
 
     // ---- 5.0: how the full-screen video fits, chosen per site: Fit (whole picture), Fill (edges cut), Stretch ----
@@ -557,7 +534,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     private fun fitButton() = android.widget.ImageView(context).apply {
-        setImageResource(R.drawable.ic_fill); setPadding(dp(10), dp(10), dp(10), dp(10)); alpha = 0.55f
+        setImageResource(R.drawable.ic_fill); setPadding(dp(10), dp(10), dp(10), dp(10)); alpha = 0.8f
         background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
         contentDescription = tr("How the video fits the screen")
         setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFFF6A723.toInt())
@@ -618,12 +595,12 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     // A site's own full screen (YouTube's ⛶ button…) really fills the car screen: the sidebar steps aside and
-    // a small faint button in the corner brings it back (the car's back button does too).
+    // a small button in the corner brings it back (the car's back button does too).
     private fun showFullscreen(view: View, cb: WebChromeClient.CustomViewCallback) {
         fullscreen.removeAllViews()
         fullscreen.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
         fullscreen.addView(TextView(context).apply {
-            text = "✕"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; alpha = 0.45f
+            text = "✕"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; alpha = 0.8f
             background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
             contentDescription = tr("Exit full screen")
             setOnClickListener { fsCallback?.onCustomViewHidden(); hideFullscreen() }
@@ -634,7 +611,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         fsCallback = cb
         fullscreen.addView(fitButton(), FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.START).apply { leftMargin = dp(62); topMargin = dp(10) })
         applyFit(fitMode(), label = false)
-        refreshVideoArea()
     }
 
     /** Leave Live TV: close its stream and bring the sidebar back if a channel had it hidden. */
@@ -651,7 +627,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         tvIsFull = on
         (tv.layoutParams as? FrameLayout.LayoutParams)?.let { it.leftMargin = if (on) 0 else dp(SIDEBAR_DP); it.topMargin = 0; it.rightMargin = 0; it.bottomMargin = 0; tv.layoutParams = it }
         if (fullscreen.visibility != VISIBLE) sidebar.visibility = if (on) GONE else VISIBLE
-        refreshVideoArea()
     }
 
     private fun hideFullscreen() {
