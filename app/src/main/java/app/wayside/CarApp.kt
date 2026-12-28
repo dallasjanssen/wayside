@@ -280,7 +280,8 @@ class SimpleVideosScreen(carContext: CarContext) : Screen(carContext) {
         val t = ListTemplate.Builder().setTitle(tr("Phone videos")).setHeaderAction(Action.BACK)
         val vids = videos ?: return t.setLoading(true).build()
         val list = ItemList.Builder().setNoItemsMessage(
-            if (VideosView.hasAccess(c)) tr("No videos saved on this phone yet.")
+            if (PickedVideos.folders(c).isNotEmpty()) tr("No videos in your folders yet.")
+            else if (VideosView.hasAccess(c)) tr("No videos saved on this phone yet.")
             else tr("On the phone, open Wayside › Phone videos on the car and tap Allow, so Wayside can show the videos saved on your phone."))
         vids.take(listLimit(c)).forEach { v ->
             val s = v.durationMs / 1000

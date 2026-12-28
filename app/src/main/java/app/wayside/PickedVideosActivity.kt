@@ -18,6 +18,13 @@ class PickedVideosActivity : AppCompatActivity() {
         }
     }
 
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) Net.io.execute {
+            PickedVideos.addFolder(applicationContext, tree)
+            Net.main.post { if (!isFinishing) render() }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = tr("Phone videos")
@@ -33,13 +40,27 @@ class PickedVideosActivity : AppCompatActivity() {
     private fun render() {
         col.removeAllViews()
         val top = u.card()
-        if (!VideosView.hasAccess(this)) u.addRow(top, u.row(u.icon(res = R.drawable.ms_video), tr("Allow videos saved on this phone"), null, {
+        val folders = PickedVideos.folders(this)
+        u.addRow(top, u.row(u.icon(res = R.drawable.ms_add), tr("Choose a folder of videos"), tr("The car then lists the videos in your folders, not every video on the phone"), {
+            try { pickFolder.launch(null) } catch (_: Exception) { Toast.makeText(this, tr("This phone has no file picker."), Toast.LENGTH_SHORT).show() }
+        }, u.chevron()))
+        if (folders.isEmpty() && !VideosView.hasAccess(this)) u.addRow(top, u.row(u.icon(res = R.drawable.ms_video), tr("Allow videos saved on this phone"), null, {
             startActivity(android.content.Intent(this, WelcomeActivity::class.java).putExtra(WelcomeActivity.EXTRA_PAGE, WelcomeActivity.P_PERMS))
         }, u.chevron()))
         u.addRow(top, u.row(u.icon(res = R.drawable.ms_add), tr("Add from Google Drive or Files"), tr("In the picker, open the menu and choose Drive"), {
             try { pick.launch(arrayOf("video/*")) } catch (_: Exception) { Toast.makeText(this, tr("This phone has no file picker."), Toast.LENGTH_SHORT).show() }
         }, u.chevron()))
         col.addView(top)
+
+        if (folders.isNotEmpty()) {
+            col.addView(u.section(tr("Video folders")))
+            val card = u.card()
+            folders.forEach { f ->
+                u.addRow(card, u.row(null, f.name, null, null, u.pill(tr("Remove"), PhoneUi.RED) { PickedVideos.removeFolder(this, f.uri); render() }))
+            }
+            col.addView(card)
+            col.addView(u.note(tr("Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.")))
+        }
 
         val added = PickedVideos.all(this)
         if (added.isNotEmpty()) {

@@ -664,5 +664,10 @@
  "Playlists change often. If a source stops working, the next one takes over by itself; check them under IPTV playlists on Wayside's main screen. Some channels only work in their own country.": "تتغير القوائم كثيرًا. إذا توقف مصدر يتولى التالي تلقائيًا؛ تحقق منها في قوائم IPTV على الشاشة الرئيسية في Wayside. بعض القنوات تعمل فقط في بلدها.",
  "In Settings › Buttons in the car › Next/previous buttons in videos, choose \"Next video\". It works on YouTube; other sites keep jumping 30 seconds.": "في الإعدادات › الأزرار في السيارة › أزرار التالي/السابق في الفيديوهات، اختر \"الفيديو التالي\". يعمل على YouTube؛ وتستمر المواقع الأخرى بالقفز 30 ثانية.",
  "On some phones the screen behind the steering wheel takes what the web page needs. In Settings › Fit the car screen, turn Screen behind the steering wheel off (or set \"Ask the car: off\"), turn off Moving background under What shows on the car, then reconnect the car.": "في بعض الهواتف تأخذ الشاشة خلف المقود ما تحتاجه صفحة الويب. في الإعدادات › الملاءمة مع شاشة السيارة أوقف الشاشة خلف المقود (أو اضبط \"اطلب من السيارة: متوقف\")، وأوقف خلفية متحركة ضمن ما يظهر في السيارة، ثم أعد توصيل السيارة.",
- "Videos": "الفيديوهات"
+ "Videos": "الفيديوهات",
+  "Choose a folder of videos": "اختيار مجلد فيديو",
+  "The car then lists the videos in your folders, not every video on the phone": "ستعرض السيارة الفيديوهات الموجودة في مجلداتك، وليس كل فيديوهات الهاتف",
+  "Video folders": "مجلدات الفيديو",
+  "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "المجلدات الفرعية مشمولة. لا يسمح Android باختيار وحدة التخزين كلها أو مجلد التنزيلات نفسه: اختر مجلدًا بداخله.",
+  "No videos in your folders yet.": "لا توجد فيديوهات في مجلداتك بعد."
 }

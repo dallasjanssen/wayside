@@ -163,8 +163,8 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         val g = ++renderGen // two quick opens must not both add their list (every video twice)
         listBox.removeAllViews()
         listBox.addView(text(tr("Phone videos"), 22f, bold = true))
-        val access = hasAccess(context)
-        if (!access) {
+        val folders = PickedVideos.folders(context).isNotEmpty()
+        if (!folders && !hasAccess(context)) {
             listBox.addView(text(tr("On the phone, open Wayside › Phone videos on the car and tap Allow, so Wayside can show the videos saved on your phone."), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) })
             if (PickedVideos.all(context).isEmpty()) return
         }
@@ -174,7 +174,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
             post {
                 if (g != renderGen) return@post
                 if (vids.isEmpty() && q.isEmpty()) {
-                    listBox.addView(text(tr("No videos saved on this phone yet."), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) })
+                    listBox.addView(text(if (folders) tr("No videos in your folders yet.") else tr("No videos saved on this phone yet."), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) })
                     return@post
                 }
                 // Order and search: one chip changes the order (newest, oldest, name, size), the other clears a search.
@@ -270,6 +270,17 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
                 .map { Video(PickedVideos.id(it.uri.toString()), it.uri, it.name, 0, picked = true) }
             // Added videos come first; by name, they are sorted in with the rest.
             fun joined(phone: List<Video>) = if (sort == "name") (added + phone).sortedBy { it.name.lowercase() } else added + phone
+            // Chosen folders replace "every video on the phone".
+            if (PickedVideos.folders(c).isNotEmpty()) {
+                val found = PickedVideos.inFolders(c).filter { it.name.contains(query, ignoreCase = true) }
+                val sorted = when (sort) {
+                    "old" -> found.sortedBy { it.modified }
+                    "name" -> found.sortedBy { it.name.lowercase() }
+                    "size" -> found.sortedByDescending { it.size }
+                    else -> found.sortedByDescending { it.modified }
+                }
+                return joined(sorted.take(500).map { Video(PickedVideos.id(it.uri.toString()), it.uri, it.name, 0) })
+            }
             if (!hasAccess(c)) return joined(emptyList())
             val out = ArrayList<Video>()
             val coll = MediaStore.Video.Media.EXTERNAL_CONTENT_URI

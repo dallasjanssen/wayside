@@ -664,5 +664,10 @@
  "Playlists change often. If a source stops working, the next one takes over by itself; check them under IPTV playlists on Wayside's main screen. Some channels only work in their own country.": "Playlisty często się zmieniają. Jeśli źródło przestanie działać, następne przejmie samo; sprawdź je w Playlisty IPTV na ekranie głównym Wayside. Niektóre kanały działają tylko w swoim kraju.",
  "In Settings › Buttons in the car › Next/previous buttons in videos, choose \"Next video\". It works on YouTube; other sites keep jumping 30 seconds.": "W Ustawienia › Przyciski w aucie › Przyciski następny/poprzedni w filmach wybierz „Następny film”. Działa na YouTube; inne strony nadal przeskakują o 30 sekund.",
  "On some phones the screen behind the steering wheel takes what the web page needs. In Settings › Fit the car screen, turn Screen behind the steering wheel off (or set \"Ask the car: off\"), turn off Moving background under What shows on the car, then reconnect the car.": "Na niektórych telefonach ekran za kierownicą zabiera to, czego potrzebuje strona. W Ustawienia › Dopasuj do ekranu auta wyłącz Ekran za kierownicą (albo ustaw „Poproś auto: wył.”), w sekcji Co widać w aucie wyłącz Ruchome tło i połącz auto ponownie.",
- "Videos": "Filmy"
+ "Videos": "Filmy",
+  "Choose a folder of videos": "Wybierz folder z filmami",
+  "The car then lists the videos in your folders, not every video on the phone": "W samochodzie widać wtedy filmy z Twoich folderów, a nie wszystkie filmy z telefonu",
+  "Video folders": "Foldery z filmami",
+  "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "Podfoldery są uwzględniane. Android nie pozwala wybrać całej pamięci ani samego folderu Pobrane: wybierz folder w środku.",
+  "No videos in your folders yet.": "W Twoich folderach nie ma jeszcze filmów."
 }
