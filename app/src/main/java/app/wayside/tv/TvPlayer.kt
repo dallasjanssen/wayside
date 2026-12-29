@@ -21,6 +21,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.SubtitleView
 import app.wayside.Net
+import app.wayside.core.LiveRecovery
+import android.net.NetworkCapabilities
 import java.util.Locale
 
 /**
@@ -46,20 +48,51 @@ class TvPlayer(
         .setReadTimeoutMs(15_000)
 
     val player: ExoPlayer = app.wayside.MediaAudio.movie(ExoPlayer.Builder(ctx))
-        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(ctx, http)))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(ctx, http)).setLoadErrorHandlingPolicy(LivePolicy()))
         .build()
 
     private var streams: List<Pair<String, String>> = emptyList()
     private var index = 0
     var channel: Channel? = null; private set
 
-    private val stallCheck = Runnable { if (!released && player.playbackState == Player.STATE_BUFFERING) failover(tr("the stream stalled")) }
+    /** The link in front has shown a picture, whether the channel ever did, and how often the link was opened again. */
+    private var played = false
+    private var channelPlayed = false
+    private var dropRetries = 0
+    /** No network: nothing is tried until there is one. */
+    private var waiting = false
+
+    /** Watches for a picture that stops without an error: stuck loading, or "playing" without moving. */
+    private var lastPosition = -1L
+    private var movedAt = 0L
+    private var loadingSince = 0L
+    private val stallCheck: Runnable = object : Runnable {
+        override fun run() {
+            if (released) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            val state = player.playbackState
+            val wants = player.playWhenReady && player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+            if (!wants || (state != Player.STATE_BUFFERING && state != Player.STATE_READY)) { resetStall() }
+            else {
+                if (player.currentPosition != lastPosition) {
+                    lastPosition = player.currentPosition; movedAt = now
+                    if (state == Player.STATE_READY) dropRetries = 0
+                }
+                if (state != Player.STATE_BUFFERING) loadingSince = 0 else if (loadingSince == 0L) loadingSince = now
+                val stuck = (loadingSince != 0L && now - loadingSince >= 15_000) || (state == Player.STATE_READY && now - movedAt >= 6_000)
+                if (stuck) { resetStall(); recover(tr("the stream stalled"), refused = false) }
+            }
+            Net.main.removeCallbacks(this); Net.main.postDelayed(this, 2_000)
+        }
+    }
+    private fun resetStall() { lastPosition = -1L; movedAt = android.os.SystemClock.elapsedRealtime(); loadingSince = 0L }
+    private val reopen = Runnable { if (!released && channel != null && !parked) start() }
 
     /** Why each source failed this round, for a clear message when none works. */
     private val reasons = LinkedHashMap<String, String>()
     /** Automatic retries while a playlist's account is still marked "in use" by the provider. */
     private var inUseRetries = 0
-    private val retryAll = Runnable { if (!released && channel != null && !parked) { index = 0; reasons.clear(); start() } }
+    private val retryAll = Runnable { if (!released && channel != null && !parked) { index = 0; played = false; dropRetries = 0; reasons.clear(); start() } }
 
     /**
      * Paused for over a minute, or the app was left: the stream is closed so the provider frees your
@@ -76,11 +109,12 @@ class TvPlayer(
             Net.main.post {
                 if (released) return@post
                 val before = lastNetwork; lastNetwork = network
+                if (waiting) { waiting = false; if (channel != null && !parked) reopenSoon(1500); return@post }
                 if (before == null || before == network) return@post
                 if (channel != null && !parked && player.playWhenReady) {
                     onStatus(tr("Network changed · reconnecting…"))
                     player.stop()
-                    Net.main.postDelayed({ if (!released && channel != null && !parked) start() }, 1500)
+                    reopenSoon(1500)
                 }
             }
         }
@@ -89,11 +123,17 @@ class TvPlayer(
     init {
         player.setVideoTextureView(texture)
         player.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) = failover(describe(error))
+            override fun onPlayerError(error: PlaybackException) {
+                // Fell so far behind that the server dropped that part: jump to what's live now.
+                if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                    player.seekToDefaultPosition(); player.prepare(); return
+                }
+                recover(describe(error), isRefused(error))
+            }
             override fun onPlaybackStateChanged(state: Int) {
-                Net.main.removeCallbacks(stallCheck)
-                if (state == Player.STATE_BUFFERING) Net.main.postDelayed(stallCheck, 15_000)
-                if (state == Player.STATE_READY) onStatus("")
+                if (state == Player.STATE_READY) { played = true; channelPlayed = true; onStatus("") }
+                // A live stream has no end: the server or the network closed the connection.
+                if (state == Player.STATE_ENDED) recover(tr("the stream stalled"), refused = false)
             }
             override fun onVideoSizeChanged(size: VideoSize) {
                 if (size.width > 0 && size.height > 0) onVideoSize((size.width * size.pixelWidthHeightRatio).toInt(), size.height)
@@ -102,6 +142,32 @@ class TvPlayer(
             override fun onTracksChanged(tracks: Tracks) = onTracks()
         })
         try { cm?.registerDefaultNetworkCallback(netCallback) } catch (_: Exception) {}
+    }
+
+    private fun isRefused(e: PlaybackException): Boolean {
+        var c: Throwable? = e
+        while (c != null) {
+            if (c is HttpDataSource.InvalidResponseCodeException) return LiveRecovery.isRefusal(c.responseCode)
+            c = c.cause
+        }
+        return false
+    }
+
+    private fun online(): Boolean = try {
+        cm == null || cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    } catch (_: Exception) { true }
+
+    private fun reopenSoon(ms: Long) { Net.main.removeCallbacks(reopen); Net.main.postDelayed(reopen, ms) }
+
+    private fun recover(reason: String, refused: Boolean) {
+        if (released || channel == null || parked) return
+        // A downloaded or local file needs no network.
+        val remote = currentUrl()?.startsWith("http", true) == true
+        when (LiveRecovery.next(!remote || online(), played, refused, dropRetries)) {
+            LiveRecovery.Step.WAIT -> { waiting = true; player.stop(); onStatus(tr("No signal · waiting for the network…")) }
+            LiveRecovery.Step.RETRY -> { dropRetries++; player.stop(); onStatus(tr("Connecting…")); reopenSoon(2_000) }
+            LiveRecovery.Step.NEXT -> failover(reason)
+        }
     }
 
     /** Plain words for why a stream failed: the server can't be reached, or it answered but refused. */
@@ -123,7 +189,8 @@ class TvPlayer(
         if (released) return
         channel = ch
         parked = false; inUseRetries = 0; reasons.clear()
-        Net.main.removeCallbacks(retryAll); Net.main.removeCallbacks(idleStop)
+        played = false; channelPlayed = false; dropRetries = 0; waiting = false
+        Net.main.removeCallbacks(retryAll); Net.main.removeCallbacks(idleStop); Net.main.removeCallbacks(reopen)
         val cfgs = TvSources.all(ctx).associateBy { it.id }
         streams = TvRepo.streamsFor(ctx, ch).flatMap { (id, url) -> TvSources.alternatives(cfgs[id], url).map { id to it } }
         index = 0
@@ -136,6 +203,7 @@ class TvPlayer(
         // closed: touching it then crashed Wayside (seen on Live TV up to 3.0.0).
         if (released) return
         subtitles.setCues(emptyList())
+        resetStall(); Net.main.removeCallbacks(stallCheck); Net.main.postDelayed(stallCheck, 2_000)
         if (index >= streams.size) {
             player.stop()
             allFailed()
@@ -164,6 +232,10 @@ class TvPlayer(
         http.setUserAgent(headers["User-Agent"] ?: TvNet.UA)
         http.setDefaultRequestProperties(headers.filterKeys { it != "User-Agent" })
         val item = MediaItem.Builder().setUri(url).apply {
+            // Play a little behind the newest part, so a weak patch of signal is covered by what's already loaded.
+            // No speeding up or slowing down to chase the live edge.
+            setLiveConfiguration(MediaItem.LiveConfiguration.Builder()
+                .setTargetOffsetMs(24_000).setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build())
             // DASH (.mpd) streams too, e.g. Mediaset in many Italian playlists (issue #15): they failed before.
             if (knownMime != null) setMimeType(knownMime)
             else if (url.contains(".m3u8", true)) setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -182,14 +254,16 @@ class TvPlayer(
     }
 
     private fun failover(reason: String) {
-        Net.main.removeCallbacks(stallCheck)
         if (released) return
         val failed = streams.getOrNull(index)?.first ?: return
         reasons[failed] = "$reason (${host(index)})"
         index++
+        val hadPlayed = played
+        played = false; dropRetries = 0
         // All of its servers failed: only when none of this source's other streams is left to try. The list is
         // ordered by quality first, so the next one can be another source while this one's HD is still to come.
-        if (streams.drop(index).none { it.first == failed }) TvSources.reportFailure(ctx, failed)
+        // A link that had been playing broke on the way, so its playlist isn't marked as failing.
+        if (!hadPlayed && streams.drop(index).none { it.first == failed }) TvSources.reportFailure(ctx, failed)
         if (index < streams.size) {
             onStatus(tr("%1\$s: %2\$s · trying %3\$s…", label(index - 1), reason, label(index)))
         }
@@ -217,6 +291,11 @@ class TvPlayer(
                     inUseRetries++
                     onStatus(tr("Account in use on playlist %1\$s. Usually your previous stream, still counted by the provider; it frees up within a few minutes. Trying again in 20 s…", busy.joinToString(", ")))
                     Net.main.postDelayed(retryAll, 20_000)
+                } else if (channelPlayed && inUseRetries < 12) {
+                    // It was playing a moment ago: a tunnel or a dead spot. Keep trying.
+                    inUseRetries++
+                    onStatus(tr("No signal · waiting for the network…"))
+                    Net.main.postDelayed(retryAll, 10_000)
                 } else {
                     val why = reasons.entries.joinToString(" · ") { "${TvSources.letter(ctx, it.key)}: ${it.value}" }
                     onStatus(if (why.isEmpty()) tr("No source is working for this channel right now…") else tr("Not playing · %1\$s…", why))
@@ -297,7 +376,7 @@ class TvPlayer(
     /** Close the stream now but remember the channel (the app was left, or another screen opened). */
     fun park(msg: String = tr("Stream closed when you left · press play to resume…")) {
         if (released || channel == null) return
-        Net.main.removeCallbacks(stallCheck); Net.main.removeCallbacks(retryAll); Net.main.removeCallbacks(idleStop)
+        Net.main.removeCallbacks(stallCheck); Net.main.removeCallbacks(retryAll); Net.main.removeCallbacks(idleStop); Net.main.removeCallbacks(reopen); waiting = false
         val wasParked = parked
         parked = true
         player.stop(); player.clearMediaItems()
@@ -308,12 +387,13 @@ class TvPlayer(
     fun resume() {
         if (!parked) return
         parked = false; inUseRetries = 0; reasons.clear()
+        played = false; dropRetries = 0
         index = 0 // start again from the best source, also after "nothing works" was shown
         start()
     }
 
     fun stop() {
-        Net.main.removeCallbacks(stallCheck); Net.main.removeCallbacks(retryAll); Net.main.removeCallbacks(idleStop)
+        Net.main.removeCallbacks(stallCheck); Net.main.removeCallbacks(retryAll); Net.main.removeCallbacks(idleStop); Net.main.removeCallbacks(reopen); waiting = false
         if (released) return
         player.stop(); player.clearMediaItems()
         TvRepo.playingSource = null; subtitles.setCues(emptyList()); channel = null; parked = false

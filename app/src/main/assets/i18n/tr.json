@@ -669,5 +669,6 @@
   "The car then lists the videos in your folders, not every video on the phone": "Araç, telefondaki tüm videoları değil, klasörlerinizdeki videoları listeler",
   "Video folders": "Video klasörleri",
   "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "Alt klasörler dahildir. Android, tüm depolamanın veya İndirilenler klasörünün kendisinin seçilmesine izin vermez: içindeki bir klasörü seçin.",
-  "No videos in your folders yet.": "Klasörlerinizde henüz video yok."
+  "No videos in your folders yet.": "Klasörlerinizde henüz video yok.",
+  "No signal · waiting for the network…": "Sinyal yok · ağ bekleniyor…"
 }

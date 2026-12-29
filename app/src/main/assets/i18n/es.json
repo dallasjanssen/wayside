@@ -669,5 +669,6 @@
   "The car then lists the videos in your folders, not every video on the phone": "El coche muestra entonces los vídeos de tus carpetas, no todos los vídeos del teléfono",
   "Video folders": "Carpetas de vídeo",
   "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "Se incluyen las subcarpetas. Android no permite elegir todo el almacenamiento ni la carpeta Descargas en sí: elige una carpeta dentro.",
-  "No videos in your folders yet.": "Aún no hay vídeos en tus carpetas."
+  "No videos in your folders yet.": "Aún no hay vídeos en tus carpetas.",
+  "No signal · waiting for the network…": "Sin señal · esperando la red…"
 }
