@@ -65,7 +65,7 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
     private val progressTick = object : Runnable { override fun run() { report(paused = playerOrNull?.isPlaying != true); postDelayed(this, 15_000) } }
 
     init {
-        setBackgroundColor(0xFF0D0F13.toInt())
+        setBackgroundColor(0xFF101614.toInt())
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(playerView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
@@ -244,10 +244,10 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
     private fun poster(s: MediaServers.Server, m: MediaServers.Item, siblings: List<MediaServers.Item>): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         val wide = m.type == "Episode" || isAudio(m) || m.type == "MusicAlbum"
-        val frame = FrameLayout(context).apply { background = GradientDrawable().apply { setColor(0xFF20242C.toInt()); cornerRadius = dp(10).toFloat() }; clipToOutline = true }
+        val frame = FrameLayout(context).apply { background = GradientDrawable().apply { setColor(0xFF222C28.toInt()); cornerRadius = dp(10).toFloat() }; clipToOutline = true }
         frame.addView(text(m.name, 13f, bold = true).apply { gravity = Gravity.CENTER; setPadding(dp(6), 0, dp(6), 0) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         frame.addView(ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; Images.load(MediaServers.imageUrl(s, m), this) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        if (m.runTicks > 0 && m.posTicks > 0) frame.addView(View(context).apply { setBackgroundColor(0xFFF6A723.toInt()) },
+        if (m.runTicks > 0 && m.posTicks > 0) frame.addView(View(context).apply { setBackgroundColor(0xFFFFC53D.toInt()) },
             LayoutParams((dp(130) * (m.posTicks.toFloat() / m.runTicks)).toInt().coerceAtLeast(dp(4)), dp(4), Gravity.BOTTOM))
         addView(frame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, if (wide) dp(110) else dp(190)))
         addView(text(m.seriesName?.takeIf { m.type == "Episode" } ?: m.name, 13f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0) })
@@ -258,7 +258,7 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
 
     private fun nowPlayingRow(): View = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        background = GradientDrawable().apply { setColor(0xFF20242C.toInt()); cornerRadius = dp(12).toFloat() }
+        background = GradientDrawable().apply { setColor(0xFF222C28.toInt()); cornerRadius = dp(12).toFloat() }
         setPadding(dp(14), dp(10), dp(14), dp(10))
         addView(text("♫  " + title, 15f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         addView(text(if (isPlaying) "❚❚" else "▶", 18f, bold = true).apply { setPadding(dp(16), 0, dp(8), 0); setOnClickListener { playPause(); render() } })
@@ -270,7 +270,7 @@ class MediaView(ctx: Context) : FrameLayout(ctx) {
 
     private fun listRow(title: String, sub: String?, onClick: () -> Unit): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply { setColor(0xFF171A20.toInt()); cornerRadius = dp(12).toFloat() }
+        background = GradientDrawable().apply { setColor(0xFF1A221F.toInt()); cornerRadius = dp(12).toFloat() }
         setPadding(dp(16), dp(12), dp(16), dp(12))
         addView(text(title, 17f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         if (sub != null) addView(text(sub, 13f, 0xFFB3B9C4.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })

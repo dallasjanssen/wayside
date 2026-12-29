@@ -5,14 +5,14 @@
         <item name="android:textViewStyle">@style/WaysideTextView</item>
         <item name="colorPrimary">@color/bar</item>
         <item name="colorPrimaryDark">@color/bar</item>
-        <item name="colorAccent">#FFF6A723</item>
+        <item name="colorAccent">#FFFFC53D</item>
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
     <style name="Theme.CarHub.Car" parent="Theme.AppCompat.NoActionBar">
         <item name="android:textViewStyle">@style/WaysideTextView</item>
         <item name="colorPrimary">@color/bar</item>
         <item name="colorPrimaryDark">@color/bar</item>
-        <item name="colorAccent">#FFF6A723</item>
+        <item name="colorAccent">#FFFFC53D</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>

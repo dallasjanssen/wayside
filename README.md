@@ -1,4 +1,7 @@
-# Wayside
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wayside-horizontal-reversed.svg">
+  <img src="docs/brand/wayside-horizontal.svg" alt="Wayside" width="320">
+</picture>
 
 Live TV, Jellyfin and your streaming services on the Android Auto screen, for when you're parked.
 
@@ -24,6 +27,10 @@ On the phone, one screen lists your sources and sites. Everything else is under 
 
 Android Auto only lists apps that look like they came from Google Play, so installing takes one extra step. See
 [docs/INSTALL.md](docs/INSTALL.md).
+
+## Branding
+
+Logo files, colours and usage rules are in [docs/brand](docs/brand/GUIDE.md).
 
 ## Build
 

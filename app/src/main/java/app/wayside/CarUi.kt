@@ -95,7 +95,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
                 LinearLayout.LayoutParams(0, WRAP, 1f))
             // On a sign-in form: do it on the phone instead, where the password manager can fill it in.
             addView(signInOnPhone.apply {
-                text = tr("Sign in on your phone"); textSize = 15f; setTextColor(0xFF0D0F13.toInt()); visibility = GONE
+                text = tr("Sign in on your phone"); textSize = 15f; setTextColor(0xFF101614.toInt()); visibility = GONE
                 background = rounded(0xFFF3F4F6.toInt(), dp(16).toFloat())
                 setPadding(dp(16), dp(6), dp(16), dp(6))
                 setOnClickListener { openSignInOnPhone() }
@@ -423,7 +423,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private fun buildSidebar(): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setBackgroundColor(0xFF0D0F13.toInt())
+        setBackgroundColor(0xFF101614.toInt())
         setPadding(0, dp(10), 0, dp(10))
         // On a short screen the buttons shrink to fit instead of being cut off at the bottom. Sized for all of
         // them, shown or not, so they don't change size from screen to screen.
@@ -440,7 +440,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             setImageResource(res)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(14), dp(14), dp(14), dp(14))
-            background = rounded(0xFF171A20.toInt(), dp(16).toFloat())
+            background = rounded(0xFF1A221F.toInt(), dp(16).toFloat())
             contentDescription = label
             setOnClickListener { onClick() }
         }
@@ -521,7 +521,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     /** Applies [mode] to the page's video (the site's own full screen and Wayside's fill) and shows its name. */
     private fun applyFit(mode: String, label: Boolean) {
-        fillZoom.setColorFilter(if (mode == "fit") Color.WHITE else 0xFFF6A723.toInt())
+        fillZoom.setColorFilter(if (mode == "fit") Color.WHITE else 0xFFFFC53D.toInt())
         val name = when (mode) { "fill" -> tr("Fill · edges cut"); "stretch" -> tr("Stretch"); else -> tr("Fit · whole picture") }
         web.evaluateJavascript(Js.videoFit(mode, if (label) name else ""), null)
     }
@@ -537,8 +537,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         setImageResource(R.drawable.ic_fill); setPadding(dp(10), dp(10), dp(10), dp(10)); alpha = 0.8f
         background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
         contentDescription = tr("How the video fits the screen")
-        setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFFF6A723.toInt())
-        setOnClickListener { nextFit(); setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFFF6A723.toInt()) }
+        setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFFFFC53D.toInt())
+        setOnClickListener { nextFit(); setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFFFFC53D.toInt()) }
     }
 
     /** Hold the fill button: the filled video moves centre → left → right (for a passenger in the back). */
@@ -589,7 +589,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     private fun pill(t: String, onClick: () -> Unit) = label(t, 14f, bold = true).apply {
-        background = rounded(0xFF20242C.toInt(), dp(16).toFloat())
+        background = rounded(0xFF222C28.toInt(), dp(16).toFloat())
         setPadding(dp(14), dp(7), dp(14), dp(7))
         setOnClickListener { onClick() }
     }
@@ -690,8 +690,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             GarageButton.State.ARMED -> "Tap again"; GarageButton.State.SENDING -> "Sending"
             GarageButton.State.SENT -> "Sent"; GarageButton.State.FAILED -> "No answer"; else -> GarageButton.name(context)
         }
-        val bg = when (s) { GarageButton.State.ARMED -> 0xFFF6A723.toInt(); GarageButton.State.SENT -> 0xFF3DD68C.toInt(); GarageButton.State.FAILED -> 0xFFFF5252.toInt(); else -> 0xFF2B3039.toInt() }
-        val ink = if (s == GarageButton.State.READY || s == GarageButton.State.SENDING) Color.WHITE else 0xFF0D0F13.toInt()
+        val bg = when (s) { GarageButton.State.ARMED -> 0xFFFFC53D.toInt(); GarageButton.State.SENT -> 0xFF3DD68C.toInt(); GarageButton.State.FAILED -> 0xFFFF5252.toInt(); else -> 0xFF2F3B36.toInt() }
+        val ink = if (s == GarageButton.State.READY || s == GarageButton.State.SENDING) Color.WHITE else 0xFF101614.toInt()
         textSize = 15f; setTextColor(ink); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(180)
         setTypeface(typeface, Typeface.BOLD)
         val ic = context.getDrawable(R.drawable.ic_garage)?.mutate()?.apply { setTint(ink); setBounds(0, 0, dp(18), dp(18)) }
@@ -818,7 +818,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         // Auto's own button, as on web pages.
         homeContent.addView(LinearLayout(c).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, dp(76), 0)
-            addView(label(tr("Wayside"), 20f, bold = true, color = hp.text).apply { maxLines = 1 }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(label(tr("Wayside"), 20f, bold = true, color = hp.text).apply { maxLines = 1; Look.brand(this, 22) }, LinearLayout.LayoutParams(0, WRAP, 1f))
             garageBox = FrameLayout(c).also { addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(14) }) }
             refreshGarageBox()
             addView(TextClock(c).apply { format24Hour = "HH:mm"; format12Hour = "h:mm"; textSize = 20f; setTextColor(hp.text); setTypeface(typeface, Typeface.BOLD) })
@@ -1170,7 +1170,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
      * Shows the coloured initials until (or if) the icon loads.
      */
     private fun siteIcon(s: Site, sizeDp: Int): View = FrameLayout(context).apply {
-        background = rounded(0xFF2B3039.toInt(), dp(8).toFloat())
+        background = rounded(0xFF2F3B36.toInt(), dp(8).toFloat())
         clipToOutline = true
         addView(TextView(context).apply {
             text = s.badge; textSize = (sizeDp / 4).toFloat(); gravity = Gravity.CENTER
@@ -1198,7 +1198,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     companion object {
-        private const val BG = 0xFF0D0F13.toInt()
+        private const val BG = 0xFF101614.toInt()
         private const val SIDEBAR_DP = 76
         private const val WEB_BAR_DP = 52
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT

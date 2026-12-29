@@ -33,7 +33,7 @@ class WelcomeActivity : AppCompatActivity() {
         supportActionBar?.hide()
         u = PhoneUi(this)
         content = FrameLayout(this)
-        window.decorView.setBackgroundColor(NAVY)
+        window.decorView.setBackgroundColor(NIGHT)
         setContentView(content)
         page = savedInstanceState?.getInt("page") ?: if (intent.hasExtra(EXTRA_PAGE)) intent.getIntExtra(EXTRA_PAGE, 0) else Prefs.sp(this).getInt(AT, 0)
         alone = intent.hasExtra(EXTRA_PAGE)
@@ -95,10 +95,10 @@ class WelcomeActivity : AppCompatActivity() {
         col.addView(FrameLayout(this).apply {
             addView(ImageView(context).apply { setImageResource(R.drawable.layer_background) }, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(ImageView(context).apply { setImageResource(R.drawable.layer_foreground) }, FrameLayout.LayoutParams(MATCH, MATCH))
-            background = u.rounded(NAVY, 40); clipToOutline = true
+            background = u.rounded(NIGHT, 40); clipToOutline = true
         }, LinearLayout.LayoutParams(u.dp(150), u.dp(150)))
         col.addView(u.text(tr("Welcome to Wayside"), 30f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, u.dp(22), 0, 0) })
-        col.addView(u.text(tr("Live TV, your streaming services, Jellyfin and more on your car screen."), 16f, CREAM).apply { gravity = Gravity.CENTER; setPadding(0, u.dp(8), 0, u.dp(28)) })
+        col.addView(u.text(tr("Live TV, your streaming services, Jellyfin and more on your car screen."), 16f, PAPER).apply { gravity = Gravity.CENTER; setPadding(0, u.dp(8), 0, u.dp(28)) })
         col.addView(u.bigButton(tr("Let's set it up")) { show(P_SAFETY) }, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(skip(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = u.dp(10) })
         content.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -228,7 +228,7 @@ class WelcomeActivity : AppCompatActivity() {
 
     private fun column(step: String, title: String, sub: String): LinearLayout {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(u.dp(18), u.dp(28), u.dp(18), u.dp(24)) }
-        col.addView(u.text(step.uppercase(), 12f, POPCORN, bold = true))
+        col.addView(u.text(step.uppercase(), 12f, YELLOW, bold = true))
         col.addView(u.text(title, 26f, bold = true).apply { setPadding(0, u.dp(6), 0, 0) })
         col.addView(u.text(sub, 14f, PhoneUi.MUTED).apply { setPadding(0, u.dp(6), 0, u.dp(14)) })
         content.addView(ScrollView(this).apply { addView(col) }, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -262,9 +262,9 @@ class WelcomeActivity : AppCompatActivity() {
             c.startActivity(Intent(c, WelcomeActivity::class.java))
         }
         fun shouldShow(c: Context) = !Prefs.sp(c).getBoolean(DONE_5, false)
-        private const val NAVY = 0xFF0D0F13.toInt()
-        private const val CREAM = 0xFFF6EBD3.toInt()
-        private const val POPCORN = 0xFFFFC94A.toInt()
+        private const val NIGHT = 0xFF101614.toInt()
+        private const val PAPER = 0xFFFAF7EF.toInt()
+        private const val YELLOW = 0xFFFFC53D.toInt()
         private const val MATCH = FrameLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = FrameLayout.LayoutParams.WRAP_CONTENT
     }

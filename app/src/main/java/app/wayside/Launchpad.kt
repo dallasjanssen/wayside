@@ -66,7 +66,7 @@ class LaunchpadView(private val a: Activity, private val problems: View, private
         // Header: name and the car's state
         addView(LinearLayout(a).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(text(tr("Wayside"), 24f, p.text, bold = true), LayoutParams(0, WRAP, 1f))
+            addView(text(tr("Wayside"), 24f, p.text, bold = true).also { Look.brand(it, 24) }, LayoutParams(0, WRAP, 1f))
             val (label, bg, fg) = when {
                 ui == null -> Triple(tr("Car not connected"), p.lockedBg, p.lockedFg)
                 else -> Triple(tr("Car connected"), p.parkedBg, p.parkedFg)

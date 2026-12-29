@@ -200,7 +200,7 @@ class MirrorService : Service() {
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("mirror", "Car screen mirroring", NotificationManager.IMPORTANCE_LOW))
         val stop = android.app.PendingIntent.getService(this, 2, Intent(this, MirrorService::class.java).setAction("stop"), android.app.PendingIntent.FLAG_IMMUTABLE)
         val n: Notification = NotificationCompat.Builder(this, "mirror")
-            .setSmallIcon(R.drawable.ic_tv)
+            .setSmallIcon(R.drawable.ic_wayside)
             .setContentTitle(tr("Phone screen on the car display"))
             .setContentText(tr("Parked use only · tap Stop to end"))
             .addAction(0, "Stop", stop)

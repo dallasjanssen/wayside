@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Wayside mark in one colour (notifications). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="232" android:viewportHeight="232">
+    <group android:translateX="-22.5" android:translateY="-12">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M34 46A22 22 0 0 1 78 46V116.66C91.9 109.53 108.74 106 128 106H170V150H128C96 150 78 164 78 204V210A22 22 0 0 1 34 210Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M140 81Q140 69 150.4 75L228 119.8Q243 128 228 136.2L150.4 181Q140 187 140 175Z" />
+    </group>
+</vector>

@@ -16,9 +16,9 @@ object Fonts {
         } catch (_: Exception) {}
     }
 
-    /** Text that can be read on this colour: dark on light ones (white, amber), white on the rest. */
+    /** Text that can be read on this colour: dark on light ones (white, yellow), white on the rest. */
     fun on(color: Int): Int {
         val l = 0.299 * android.graphics.Color.red(color) + 0.587 * android.graphics.Color.green(color) + 0.114 * android.graphics.Color.blue(color)
-        return if (l > 140) 0xFF0D0F13.toInt() else android.graphics.Color.WHITE
+        return if (l > 140) 0xFF101614.toInt() else android.graphics.Color.WHITE
     }
 }

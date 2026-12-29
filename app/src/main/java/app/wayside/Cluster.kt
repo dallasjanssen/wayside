@@ -147,7 +147,7 @@ class ClusterScreen(carContext: CarContext) : Screen(carContext), SurfaceCallbac
             val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); val cv = Canvas(b); d.setBounds(0, 0, 96, 96); d.draw(cv); b }
     } catch (_: Exception) { null }
     private var artKey: Any? = null
-    private var artColor = 0xFF171A20.toInt()
+    private var artColor = 0xFF1A221F.toInt()
 
     private fun draw() {
         val s = container?.surface ?: return
@@ -164,7 +164,7 @@ class ClusterScreen(carContext: CarContext) : Screen(carContext), SurfaceCallbac
         val r = area?.takeIf { it.width() > 0 && it.height() > 0 } ?: Rect(0, 0, w, hgt)
         val now = CarMedia.current?.takeIf { it.title.isNotBlank() } // Wayside's own sound
         val art = if (now != null) CarMedia.currentArt else null
-        if (art !== artKey) { artKey = art; artColor = art?.let { tone(it) } ?: 0xFF171A20.toInt() }
+        if (art !== artKey) { artKey = art; artColor = art?.let { tone(it) } ?: 0xFF1A221F.toInt() }
         // Background: the cover's colour fading to black.
         cv.drawColor(Color.BLACK)
         fill.shader = android.graphics.LinearGradient(r.left.toFloat(), r.top.toFloat(), r.left.toFloat(), r.bottom.toFloat(),
@@ -243,7 +243,7 @@ class ClusterScreen(carContext: CarContext) : Screen(carContext), SurfaceCallbac
         Color.colorToHSV(Color.rgb((rs / ws).toInt(), (gs / ws).toInt(), (bs / ws).toInt()), hsv)
         hsv[2] = hsv[2].coerceAtMost(0.4f)
         Color.HSVToColor(hsv)
-    } catch (_: Throwable) { 0xFF171A20.toInt() }
+    } catch (_: Throwable) { 0xFF1A221F.toInt() }
 
     private fun fit(s: String, p: Paint, max: Float): String {
         if (max <= 0 || p.measureText(s) <= max) return s

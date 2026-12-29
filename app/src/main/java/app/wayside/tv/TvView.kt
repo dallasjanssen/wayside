@@ -362,7 +362,7 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
         val name = text("", 15f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val sub = text("", 13f, color = MUTED).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val loc = text("", 12f, color = 0xFF7FA7E8.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        val bar = FrameLayout(context).apply { background = rounded(0xFF20242C.toInt(), dp(2).toFloat()) }
+        val bar = FrameLayout(context).apply { background = rounded(0xFF222C28.toInt(), dp(2).toFloat()) }
         val fill = View(context).apply { background = rounded(ACCENT, dp(2).toFloat()) }
         val heart = ImageView(context).apply { setImageResource(R.drawable.ic_heart_filled); alpha = 0.8f }
 
@@ -867,7 +867,7 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
     }
 
     private fun progress(f: Float, w: Int): View = FrameLayout(context).apply {
-        background = rounded(0xFF20242C.toInt(), dp(2).toFloat())
+        background = rounded(0xFF222C28.toInt(), dp(2).toFloat())
         addView(View(context).apply { background = rounded(ACCENT, dp(2).toFloat()) }, FrameLayout.LayoutParams((w * f).toInt(), MATCH))
     }
 
@@ -905,11 +905,11 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
     companion object {
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
-        private const val BG = 0xFF0D0F13.toInt()
-        private const val CARD = 0xFF171A20.toInt()
+        private const val BG = 0xFF101614.toInt()
+        private const val CARD = 0xFF1A221F.toInt()
         private const val TEXT = 0xFFF3F4F6.toInt()
         private const val MUTED = 0xFFB3B9C4.toInt()
-        private const val ACCENT = 0xFFF6A723.toInt()
+        private const val ACCENT = 0xFFFFC53D.toInt()
         private const val PLATE_DARK = 0xFF232632.toInt()
         private const val PLATE_LIGHT = 0xFFE9EAEF.toInt()
         private val PLATES = HashMap<String, Int>()

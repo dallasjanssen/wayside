@@ -46,7 +46,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
     private var current: Video? = null
 
     init {
-        setBackgroundColor(0xFF0D0F13.toInt())
+        setBackgroundColor(0xFF101614.toInt())
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(playerView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
@@ -154,7 +154,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
 
     private fun chip(label: String, onTap: () -> Unit) = text(label, 14f, bold = true).apply {
         setPadding(dp(14), dp(8), dp(14), dp(8))
-        background = GradientDrawable().apply { setColor(0xFF20242C.toInt()); cornerRadius = dp(18).toFloat() }
+        background = GradientDrawable().apply { setColor(0xFF222C28.toInt()); cornerRadius = dp(18).toFloat() }
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(8) }
         setOnClickListener { onTap() }
     }
@@ -208,7 +208,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         for (i in from until to) listBox.addView(row(vids[i]))
         if (to < vids.size) listBox.addView(text(tr("Show more (%1\$s)", vids.size - to), 16f, bold = true).apply {
             gravity = Gravity.CENTER; setPadding(dp(12), dp(14), dp(12), dp(14))
-            background = GradientDrawable().apply { setColor(0xFF20242C.toInt()); cornerRadius = dp(12).toFloat() }
+            background = GradientDrawable().apply { setColor(0xFF222C28.toInt()); cornerRadius = dp(12).toFloat() }
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) }
             setOnClickListener { listBox.removeView(this); addRows(vids, to) }
         })
@@ -222,7 +222,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
         val thumb = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(0xFF20242C.toInt())
+            setBackgroundColor(0xFF222C28.toInt())
         }
         addView(thumb, LinearLayout.LayoutParams(dp(112), dp(63)))
         val cached = thumbs.get(v.id)

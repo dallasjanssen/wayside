@@ -18,12 +18,12 @@ import android.widget.TextView
 /** Small set of building blocks so the phone screens share one dark, card-based look. */
 class PhoneUi(private val a: Activity) {
     companion object {
-        const val BG = 0xFF0D0F13.toInt()
-        const val CARD = 0xFF171A20.toInt()
-        const val LINE = 0xFF2B3039.toInt()
+        const val BG = 0xFF101614.toInt()
+        const val CARD = 0xFF1A221F.toInt()
+        const val LINE = 0xFF2F3B36.toInt()
         const val TEXT = 0xFFF3F4F6.toInt()
         const val MUTED = 0xFFB3B9C4.toInt()
-        const val ACCENT = 0xFFF6A723.toInt()
+        const val ACCENT = 0xFFFFC53D.toInt()
         const val BLUE = 0xFFF3F4F6.toInt()
         const val GREEN = 0xFF4AC07A.toInt()
         const val AMBER = 0xFFE0B64A.toInt()
@@ -74,10 +74,10 @@ class PhoneUi(private val a: Activity) {
     }
 
     /** Square icon tile: a drawable, a web icon, or an emoji. */
-    fun icon(sizeDp: Int = 40, bg: Int = 0xFF2B3039.toInt(), drawable: Drawable? = null, url: String? = null, emoji: String? = null, res: Int = 0): View =
+    fun icon(sizeDp: Int = 40, bg: Int = 0xFF2F3B36.toInt(), drawable: Drawable? = null, url: String? = null, emoji: String? = null, res: Int = 0): View =
         FrameLayout(a).apply {
             // One calm tile for every symbol; only green, red and grey carry a meaning (on, a problem, off).
-            background = rounded(if (res == 0 || bg == GREEN || bg == RED || bg == MUTED) bg else 0xFF2B3039.toInt(), 11)
+            background = rounded(if (res == 0 || bg == GREEN || bg == RED || bg == MUTED) bg else 0xFF2F3B36.toInt(), 11)
             clipToOutline = true
             if (emoji != null) addView(text(emoji, sizeDp * 0.45f).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(MATCH, MATCH))
             if (drawable != null || url != null || res != 0) addView(ImageView(a).apply {
