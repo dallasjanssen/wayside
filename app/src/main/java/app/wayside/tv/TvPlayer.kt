@@ -52,6 +52,11 @@ class TvPlayer(
         .build()
 
     private var streams: List<Pair<String, String>> = emptyList()
+    /** The quality of each link in [streams], by address. */
+    private var qualities: Map<String, String> = emptyMap()
+    /** No quality was picked for this channel, so Wayside may go lighter. */
+    private var automatic = true
+    private val rebuffers = ArrayList<Long>()
     private var index = 0
     var channel: Channel? = null; private set
 
@@ -132,6 +137,12 @@ class TvPlayer(
             }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) { played = true; channelPlayed = true; onStatus("") }
+                // Stopping to load again and again: the signal can't carry this picture.
+                if (state == Player.STATE_BUFFERING && played && player.playWhenReady) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    rebuffers.removeAll { now - it > 90_000 }; rebuffers += now
+                    if (rebuffers.size >= 2) stepDown()
+                }
                 // A live stream has no end: the server or the network closed the connection.
                 if (state == Player.STATE_ENDED) recover(tr("the stream stalled"), refused = false)
             }
@@ -163,11 +174,36 @@ class TvPlayer(
         if (released || channel == null || parked) return
         // A downloaded or local file needs no network.
         val remote = currentUrl()?.startsWith("http", true) == true
-        when (LiveRecovery.next(!remote || online(), played, refused, dropRetries)) {
+        val up = !remote || online()
+        // A picture that was playing and broke on a weak signal: a lighter one before the same one again.
+        if (up && played && !refused && stepDown()) return
+        when (LiveRecovery.next(up, played, refused, dropRetries)) {
             LiveRecovery.Step.WAIT -> { waiting = true; player.stop(); onStatus(tr("No signal · waiting for the network…")) }
             LiveRecovery.Step.RETRY -> { dropRetries++; player.stop(); onStatus(tr("Connecting…")); reopenSoon(2_000) }
             LiveRecovery.Step.NEXT -> failover(reason)
         }
+    }
+
+    /** Mobile data, or a signal that struggled in the last few minutes. Only while the quality is automatic. */
+    private fun light(): Boolean = automatic &&
+        (android.os.SystemClock.elapsedRealtime() < weakUntil || try { cm?.isActiveNetworkMetered == true } catch (_: Exception) { false })
+
+    /** Moves to the best version lighter than the one playing. False when there is none, or a quality was picked. */
+    private fun stepDown(): Boolean {
+        if (!automatic || released || parked) return false
+        rebuffers.clear()
+        weakUntil = android.os.SystemClock.elapsedRealtime() + 5 * 60_000
+        fun weight(i: Int) = Countries.weight(qualities[streams[i].second] ?: "")
+        if (index >= streams.size) return false
+        // Only links not tried yet (those after this one). This one stays next in line, in case the lighter one fails.
+        val lighter = (index + 1 until streams.size).filter { weight(it) < weight(index) }.maxByOrNull { weight(it) } ?: return false
+        val pick = streams[lighter]
+        streams = streams.toMutableList().apply { removeAt(lighter); add(index, pick) }
+        played = false; dropRetries = 0
+        player.stop()
+        onStatus(tr("Weak signal · switching to %1\$s…", qualities[pick.second]?.ifBlank { null } ?: "Standard"))
+        reopenSoon(1_500)
+        return true
     }
 
     /** Plain words for why a stream failed: the server can't be reached, or it answered but refused. */
@@ -192,7 +228,14 @@ class TvPlayer(
         played = false; channelPlayed = false; dropRetries = 0; waiting = false
         Net.main.removeCallbacks(retryAll); Net.main.removeCallbacks(idleStop); Net.main.removeCallbacks(reopen)
         val cfgs = TvSources.all(ctx).associateBy { it.id }
-        streams = TvRepo.streamsFor(ctx, ch).flatMap { (id, url) -> TvSources.alternatives(cfgs[id], url).map { id to it } }
+        automatic = TvRepo.preferredQuality(ctx, ch.key) == null
+        val q = HashMap<String, String>()
+        streams = TvRepo.streamsFor(ctx, ch, light = light()).flatMap { (id, url) ->
+            val quality = ch.variants.firstOrNull { it.url == url }?.quality ?: ""
+            TvSources.alternatives(cfgs[id], url).map { q[it] = quality; id to it }
+        }
+        qualities = q
+        rebuffers.clear()
         index = 0
         TvRepo.markWatched(ctx, ch.key)
         start()
@@ -203,6 +246,9 @@ class TvPlayer(
         // closed: touching it then crashed Wayside (seen on Live TV up to 3.0.0).
         if (released) return
         subtitles.setCues(emptyList())
+        // Streams that offer several sizes in one link: the player picks by speed, up to 720p when going light.
+        val cap = if (light()) 1280 to 720 else Int.MAX_VALUE to Int.MAX_VALUE
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setMaxVideoSize(cap.first, cap.second).build()
         resetStall(); Net.main.removeCallbacks(stallCheck); Net.main.postDelayed(stallCheck, 2_000)
         if (index >= streams.size) {
             player.stop()
@@ -258,12 +304,11 @@ class TvPlayer(
         val failed = streams.getOrNull(index)?.first ?: return
         reasons[failed] = "$reason (${host(index)})"
         index++
-        val hadPlayed = played
         played = false; dropRetries = 0
         // All of its servers failed: only when none of this source's other streams is left to try. The list is
         // ordered by quality first, so the next one can be another source while this one's HD is still to come.
-        // A link that had been playing broke on the way, so its playlist isn't marked as failing.
-        if (!hadPlayed && streams.drop(index).none { it.first == failed }) TvSources.reportFailure(ctx, failed)
+        // Once the channel has played, a break is likely the signal, so the playlist isn't marked as failing.
+        if (!channelPlayed && streams.drop(index).none { it.first == failed }) TvSources.reportFailure(ctx, failed)
         if (index < streams.size) {
             onStatus(tr("%1\$s: %2\$s · trying %3\$s…", label(index - 1), reason, label(index)))
         }
@@ -311,7 +356,7 @@ class TvPlayer(
     fun currentUrl(): String? = streams.getOrNull(index)?.second?.let { TvLink.bare(it) }
 
     /** Quality of the link playing now. */
-    fun currentQuality(): String = channel?.variants?.firstOrNull { it.url == streams.getOrNull(index)?.second }?.quality ?: ""
+    fun currentQuality(): String = streams.getOrNull(index)?.let { qualities[it.second] } ?: ""
 
     /** Rough stream speed in Mbit/s, from what the stream says about itself or from the picture size. */
     fun mbps(): Double {
@@ -400,6 +445,11 @@ class TvPlayer(
     }
 
     private var released = false
+
+    private companion object {
+        /** Kept between channels, so zapping on a weak signal doesn't start heavy every time. */
+        var weakUntil = 0L
+    }
 
     fun release() {
         if (released) return

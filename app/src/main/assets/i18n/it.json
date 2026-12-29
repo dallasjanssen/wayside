@@ -253,7 +253,6 @@
  "Add your playlists to start": "Aggiungi le tue playlist per iniziare",
  "All %1$s sources working": "Tutte le %1$s fonti funzionano",
  "Audio & subtitles": "Audio e sottotitoli",
- "Automatic (best that works)": "Automatica (la migliore che funziona)",
  "Cancel this recording": "Annulla questa registrazione",
  "Check your sources on the phone: %1$s": "Controlla le fonti sul telefono: %1$s",
  "Close": "Chiudi",
@@ -670,5 +669,7 @@
   "Video folders": "Cartelle video",
   "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "Le sottocartelle sono incluse. Android non permette di scegliere tutta la memoria o la cartella Download stessa: scegli una cartella al suo interno.",
   "No videos in your folders yet.": "Ancora nessun video nelle tue cartelle.",
-  "No signal · waiting for the network…": "Nessun segnale · in attesa della rete…"
+  "No signal · waiting for the network…": "Nessun segnale · in attesa della rete…",
+  "Weak signal · switching to %1$s…": "Segnale debole · passo a %1$s…",
+  "Automatic (lighter on mobile data or weak signal)": "Automatica (più leggera con dati mobili o segnale debole)"
 }

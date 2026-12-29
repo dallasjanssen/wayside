@@ -253,7 +253,6 @@
  "Add your playlists to start": "Başlamak için çalma listelerinizi ekleyin",
  "All %1$s sources working": "%1$s kaynağın tümü çalışıyor",
  "Audio & subtitles": "Ses ve altyazılar",
- "Automatic (best that works)": "Otomatik (çalışan en iyisi)",
  "Cancel this recording": "Bu kaydı iptal et",
  "Check your sources on the phone: %1$s": "Telefonda kaynaklarınızı kontrol edin: %1$s",
  "Close": "Kapat",
@@ -670,5 +669,7 @@
   "Video folders": "Video klasörleri",
   "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "Alt klasörler dahildir. Android, tüm depolamanın veya İndirilenler klasörünün kendisinin seçilmesine izin vermez: içindeki bir klasörü seçin.",
   "No videos in your folders yet.": "Klasörlerinizde henüz video yok.",
-  "No signal · waiting for the network…": "Sinyal yok · ağ bekleniyor…"
+  "No signal · waiting for the network…": "Sinyal yok · ağ bekleniyor…",
+  "Weak signal · switching to %1$s…": "Zayıf sinyal · %1$s kalitesine geçiliyor…",
+  "Automatic (lighter on mobile data or weak signal)": "Otomatik (mobil veride veya zayıf sinyalde daha hafif)"
 }

@@ -48,9 +48,9 @@ object TvRepo {
 
     /**
      * Links to try, in order: the chosen quality first (on each playlist in backup order), then the others,
-     * best quality first. Failing playlists go last.
+     * best quality first ([light]: HD first, then lighter). Failing playlists go last.
      */
-    fun streamsFor(c: Context, ch: Channel): List<Pair<String, String>> {
+    fun streamsFor(c: Context, ch: Channel, light: Boolean = false): List<Pair<String, String>> {
         if (ch.variants.isEmpty()) return streamsBySource(c, ch)
         val order = TvSources.all(c).map { it.id }
         val st = TvSources.status(c)
@@ -58,7 +58,7 @@ object TvRepo {
         return ch.variants.sortedWith(compareBy(
             { if (want != null && it.quality == want) 0 else 1 },
             { st[it.sourceId]?.ok == false },
-            { Countries.qualityRank(it.quality) },
+            { if (light) Countries.lightRank(it.quality) else Countries.qualityRank(it.quality) },
             { order.indexOf(it.sourceId).let { i -> if (i < 0) 99 else i } },
         )).map { it.sourceId to it.url }
     }

@@ -253,7 +253,6 @@
  "Add your playlists to start": "أضف قوائم تشغيلك للبدء",
  "All %1$s sources working": "كل المصادر (%1$s) تعمل",
  "Audio & subtitles": "الصوت والترجمة",
- "Automatic (best that works)": "تلقائي (أفضل ما يعمل)",
  "Cancel this recording": "إلغاء هذا التسجيل",
  "Check your sources on the phone: %1$s": "افحص مصادرك على الهاتف: %1$s",
  "Close": "إغلاق",
@@ -670,5 +669,7 @@
   "Video folders": "مجلدات الفيديو",
   "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "المجلدات الفرعية مشمولة. لا يسمح Android باختيار وحدة التخزين كلها أو مجلد التنزيلات نفسه: اختر مجلدًا بداخله.",
   "No videos in your folders yet.": "لا توجد فيديوهات في مجلداتك بعد.",
-  "No signal · waiting for the network…": "لا توجد إشارة · في انتظار الشبكة…"
+  "No signal · waiting for the network…": "لا توجد إشارة · في انتظار الشبكة…",
+  "Weak signal · switching to %1$s…": "إشارة ضعيفة · جارٍ التبديل إلى %1$s…",
+  "Automatic (lighter on mobile data or weak signal)": "تلقائي (أخف على بيانات الهاتف أو عند ضعف الإشارة)"
 }

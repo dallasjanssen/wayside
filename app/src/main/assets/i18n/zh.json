@@ -48,7 +48,6 @@
  "Apply to ticked": "应用到已勾选项",
  "Audio & subtitles": "音频和字幕",
  "Auto": "自动",
- "Automatic (best that works)": "自动（可用的最佳选项）",
  "Back": "返回",
  "Backup saved": "备份已保存",
  "Backup servers": "备用服务器",
@@ -670,5 +669,7 @@
   "Video folders": "视频文件夹",
   "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "包含子文件夹。Android 不允许选择整个存储空间或“下载”文件夹本身，请选择其中的某个文件夹。",
   "No videos in your folders yet.": "你的文件夹中还没有视频。",
-  "No signal · waiting for the network…": "无信号 · 正在等待网络…"
+  "No signal · waiting for the network…": "无信号 · 正在等待网络…",
+  "Weak signal · switching to %1$s…": "信号弱 · 正在切换到 %1$s…",
+  "Automatic (lighter on mobile data or weak signal)": "自动（移动数据或信号弱时使用较低画质）"
 }

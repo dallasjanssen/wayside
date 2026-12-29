@@ -634,7 +634,7 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
         val qs = ch.qualities()
         val items = ArrayList<Pair<String, () -> Unit>>()
         val pref = TvRepo.preferredQuality(c, ch.key)
-        items += ((if (pref == null) "✓ " else "") + tr("Automatic (best that works)")) to { TvRepo.setPreferredQuality(c, ch.key, null); p.play(ch); updateInfo() }
+        items += ((if (pref == null) "✓ " else "") + tr("Automatic (lighter on mobile data or weak signal)")) to { TvRepo.setPreferredQuality(c, ch.key, null); p.play(ch); updateInfo() }
         var sel = -1
         qs.forEach { q ->
             val letters = ch.variants.filter { it.quality == q }.map { TvSources.letter(c, it.sourceId) }.distinct().sorted()
