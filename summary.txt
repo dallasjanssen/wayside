@@ -1,0 +1,16 @@
+800x400-120: OK 800x400@120 = 1067x533dp, usable 1067x533dp, sidebar buttons 56dp, home tiles 5
+800x480-180: OK 800x480@180 = 711x427dp, usable 711x427dp, sidebar buttons 56dp, home tiles 5
+720x448-120: OK 720x448@120 = 960x597dp, usable 960x597dp, sidebar buttons 56dp, home tiles 5
+852x400-180: OK 852x400@180 = 757x356dp, usable 757x356dp, sidebar buttons 48dp, home tiles 5
+1190x460-160: OK 1190x460@160 = 1190x460dp, usable 1190x460dp, sidebar buttons 56dp, home tiles 5
+1190x700-240: OK 1190x700@240 = 793x467dp, usable 793x467dp, sidebar buttons 56dp, home tiles 5
+1280x720-160: OK 1280x720@160 = 1280x720dp, usable 1280x720dp, sidebar buttons 56dp, home tiles 5
+1344x696-320: OK 1344x696@320 = 672x348dp, usable 672x348dp, sidebar buttons 47dp, home tiles 5
+1785x690-240: OK 1785x690@240 = 1190x460dp, usable 1190x460dp, sidebar buttons 56dp, home tiles 5
+1824x612-360: OK 1824x612@360 = 811x272dp, usable 811x272dp, sidebar buttons 36dp, home tiles 5
+2400x720-240: OK 2400x720@240 = 1600x480dp, usable 1600x480dp, sidebar buttons 56dp, home tiles 5
+1920x1080-360: OK 1920x1080@360 = 853x480dp, usable 853x480dp, sidebar buttons 56dp, home tiles 5
+865x1920-240: OK 865x1920@240 = 577x1280dp, usable 577x1280dp, sidebar buttons 56dp, home tiles 5
+cupra-margin100-big: OK 1344x696@320 = 672x348dp, usable 572x348dp, sidebar buttons 47dp, home tiles 5
+1344x696-sidepanel: OK 1344x696@213 = 1010x523dp, usable 676x523dp, sidebar buttons 56dp, home tiles 5
+1280x720-sidepanel-margin: OK 1280x720@160 = 1280x720dp, usable 820x720dp, sidebar buttons 56dp, home tiles 5
