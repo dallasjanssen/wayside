@@ -156,6 +156,17 @@ object Countries {
         q.isEmpty() -> 4; q.startsWith("SD") -> 6; else -> 5
     } * 10 + (if (q.contains("backup")) 5 else 0)
 
+    /** How heavy a picture is to stream, by its name: a bigger number needs more signal. Unnamed sits below HD. */
+    fun weight(q: String): Int = when {
+        q.startsWith("8K") -> 6; q.startsWith("4K") -> 5; q.startsWith("FHD") -> 4; q.startsWith("HD") -> 3
+        q.startsWith("SD") -> 1; else -> 2
+    }
+
+    /** [qualityRank] for mobile data and weak signal: HD first, then lighter, and only then heavier. */
+    fun lightRank(q: String): Int = when (weight(q)) {
+        3 -> 0; 2 -> 1; 1 -> 2; else -> weight(q) - 1
+    } * 10 + (if (q.contains("backup")) 5 else 0)
+
     fun cleanName(n: String): String {
         var s = n
         s = s.replace(Regex("^\\s*[|\\[(]?\\s*[A-Za-z]{2,3}\\s*[|\\])]\\s*"), "")

@@ -253,7 +253,6 @@
  "Add your playlists to start": "Ajoutez vos playlists pour commencer",
  "All %1$s sources working": "Les %1$s sources fonctionnent",
  "Audio & subtitles": "Audio et sous-titres",
- "Automatic (best that works)": "Automatique (la meilleure qui fonctionne)",
  "Cancel this recording": "Annuler cet enregistrement",
  "Check your sources on the phone: %1$s": "Vérifiez vos sources sur le téléphone : %1$s",
  "Close": "Fermer",
@@ -664,5 +663,13 @@
  "Playlists change often. If a source stops working, the next one takes over by itself; check them under IPTV playlists on Wayside's main screen. Some channels only work in their own country.": "Les playlists changent souvent. Si une source ne marche plus, la suivante prend le relais ; vérifiez-les dans Playlists IPTV sur l'écran principal de Wayside. Certaines chaînes ne marchent que dans leur pays.",
  "In Settings › Buttons in the car › Next/previous buttons in videos, choose \"Next video\". It works on YouTube; other sites keep jumping 30 seconds.": "Dans Réglages › Boutons dans la voiture › Boutons suivant/précédent dans les vidéos, choisissez « Vidéo suivante ». Ça marche sur YouTube ; les autres sites sautent toujours de 30 secondes.",
  "On some phones the screen behind the steering wheel takes what the web page needs. In Settings › Fit the car screen, turn Screen behind the steering wheel off (or set \"Ask the car: off\"), turn off Moving background under What shows on the car, then reconnect the car.": "Sur certains téléphones, l'écran derrière le volant prend ce dont la page web a besoin. Dans Réglages › Adapter à l'écran de la voiture, désactivez Écran derrière le volant (ou réglez « Demander à la voiture : non »), désactivez Fond animé sous Ce qui s'affiche sur la voiture, puis reconnectez la voiture.",
- "Videos": "Vidéos"
+ "Videos": "Vidéos",
+  "Choose a folder of videos": "Choisir un dossier de vidéos",
+  "The car then lists the videos in your folders, not every video on the phone": "La voiture affiche alors les vidéos de vos dossiers, pas toutes les vidéos du téléphone",
+  "Video folders": "Dossiers vidéo",
+  "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "Les sous-dossiers sont inclus. Android ne permet pas de choisir tout le stockage ni le dossier Téléchargements lui-même : choisissez un dossier à l'intérieur.",
+  "No videos in your folders yet.": "Aucune vidéo dans vos dossiers pour l'instant.",
+  "No signal · waiting for the network…": "Pas de signal · en attente du réseau…",
+  "Weak signal · switching to %1$s…": "Signal faible · passage en %1$s…",
+  "Automatic (lighter on mobile data or weak signal)": "Automatique (plus légère en données mobiles ou signal faible)"
 }

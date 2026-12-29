@@ -48,7 +48,6 @@
  "Apply to ticked": "应用到已勾选项",
  "Audio & subtitles": "音频和字幕",
  "Auto": "自动",
- "Automatic (best that works)": "自动（可用的最佳选项）",
  "Back": "返回",
  "Backup saved": "备份已保存",
  "Backup servers": "备用服务器",
@@ -664,5 +663,13 @@
  "On some phones the screen behind the steering wheel takes what the web page needs. In Settings › Fit the car screen, turn Screen behind the steering wheel off (or set \"Ask the car: off\"), turn off Moving background under What shows on the car, then reconnect the car.": "在某些手机上，方向盘后的屏幕会占用网页所需的资源。在“设置 › 适配车机屏幕”中关闭“方向盘后的屏幕”（或设为“请求车辆：关”），在“车上显示的内容”中关闭“动态背景”，然后重新连接汽车。",
  "Keyboard": "键盘",
  "Reload": "重新加载",
- "Videos": "视频"
+ "Videos": "视频",
+  "Choose a folder of videos": "选择视频文件夹",
+  "The car then lists the videos in your folders, not every video on the phone": "车机将只列出这些文件夹中的视频，而不是手机上的所有视频",
+  "Video folders": "视频文件夹",
+  "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "包含子文件夹。Android 不允许选择整个存储空间或“下载”文件夹本身，请选择其中的某个文件夹。",
+  "No videos in your folders yet.": "你的文件夹中还没有视频。",
+  "No signal · waiting for the network…": "无信号 · 正在等待网络…",
+  "Weak signal · switching to %1$s…": "信号弱 · 正在切换到 %1$s…",
+  "Automatic (lighter on mobile data or weak signal)": "自动（移动数据或信号弱时使用较低画质）"
 }

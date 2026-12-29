@@ -18,7 +18,7 @@ Live TV, Jellyfin and your streaming services on the Android Auto screen, for wh
 - **Page size buttons**: make web pages smaller or bigger on the car screen with **−** and **+**
 - **Continue watching**: your streaming sites and Jellyfin in one row
 - **A Home Assistant button** for a garage or door, parked or driving. See [docs/GARAGE.md](docs/GARAGE.md)
-- **Videos** saved on your phone, or added from Google Drive
+- **Videos** saved on your phone or in folders you choose, or added from Google Drive
 - **Phone screen** mirrored to the car
 
 On the phone, one screen lists your sources and sites. Everything else is under **Settings**.

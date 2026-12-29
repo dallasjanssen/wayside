@@ -253,7 +253,6 @@
  "Add your playlists to start": "Aggiungi le tue playlist per iniziare",
  "All %1$s sources working": "Tutte le %1$s fonti funzionano",
  "Audio & subtitles": "Audio e sottotitoli",
- "Automatic (best that works)": "Automatica (la migliore che funziona)",
  "Cancel this recording": "Annulla questa registrazione",
  "Check your sources on the phone: %1$s": "Controlla le fonti sul telefono: %1$s",
  "Close": "Chiudi",
@@ -664,5 +663,13 @@
  "Playlists change often. If a source stops working, the next one takes over by itself; check them under IPTV playlists on Wayside's main screen. Some channels only work in their own country.": "Le playlist cambiano spesso. Se una fonte smette di funzionare, la successiva subentra da sola; controllale in Playlist IPTV nella schermata principale di Wayside. Alcuni canali funzionano solo nel loro paese.",
  "In Settings › Buttons in the car › Next/previous buttons in videos, choose \"Next video\". It works on YouTube; other sites keep jumping 30 seconds.": "In Impostazioni › Pulsanti in auto › Pulsanti avanti/indietro nei video, scegli \"Video successivo\". Funziona su YouTube; gli altri siti continuano a saltare di 30 secondi.",
  "On some phones the screen behind the steering wheel takes what the web page needs. In Settings › Fit the car screen, turn Screen behind the steering wheel off (or set \"Ask the car: off\"), turn off Moving background under What shows on the car, then reconnect the car.": "Su alcuni telefoni lo schermo dietro il volante prende ciò che serve alla pagina web. In Impostazioni › Adatta allo schermo dell'auto, spegni Schermo dietro il volante (o imposta \"Chiedi all'auto: no\"), spegni Sfondo animato in Cosa compare sull'auto, poi ricollega l'auto.",
- "Videos": "Video"
+ "Videos": "Video",
+  "Choose a folder of videos": "Scegli una cartella di video",
+  "The car then lists the videos in your folders, not every video on the phone": "L'auto elenca i video delle tue cartelle, non tutti i video del telefono",
+  "Video folders": "Cartelle video",
+  "Subfolders are included. Android doesn't allow choosing the whole storage or the Download folder itself, so choose a folder inside it.": "Le sottocartelle sono incluse. Android non permette di scegliere tutta la memoria o la cartella Download stessa: scegli una cartella al suo interno.",
+  "No videos in your folders yet.": "Ancora nessun video nelle tue cartelle.",
+  "No signal · waiting for the network…": "Nessun segnale · in attesa della rete…",
+  "Weak signal · switching to %1$s…": "Segnale debole · passo a %1$s…",
+  "Automatic (lighter on mobile data or weak signal)": "Automatica (più leggera con dati mobili o segnale debole)"
 }
