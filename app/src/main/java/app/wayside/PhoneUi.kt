@@ -1,10 +1,12 @@
 package app.wayside
 
 import android.app.Activity
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -18,13 +20,14 @@ import android.widget.TextView
 /** Small set of building blocks so the phone screens share one dark, card-based look. */
 class PhoneUi(private val a: Activity) {
     companion object {
-        const val BG = 0xFF101614.toInt()
-        const val CARD = 0xFF1A221F.toInt()
-        const val LINE = 0xFF2F3B36.toInt()
-        const val TEXT = 0xFFF3F4F6.toInt()
-        const val MUTED = 0xFFB3B9C4.toInt()
-        const val ACCENT = 0xFFFFC53D.toInt()
-        const val BLUE = 0xFFF3F4F6.toInt()
+        val BG = Look.DARK.bg
+        val CARD = Look.DARK.card
+        val LINE = Look.DARK.line
+        val TEXT = Look.DARK.text
+        val MUTED = Look.DARK.muted
+        val ACCENT = Look.DARK.accent
+        /** The plain (near-white) button and icon colour. */
+        val PLAIN = Look.DARK.text
         const val GREEN = 0xFF4AC07A.toInt()
         const val AMBER = 0xFFE0B64A.toInt()
         const val RED = 0xFFE0594A.toInt()
@@ -45,6 +48,9 @@ class PhoneUi(private val a: Activity) {
     fun rounded(color: Int, r: Int, stroke: Int = 0) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(r).toFloat(); if (stroke != 0) setStroke(dp(1), stroke)
     }
+
+    /** [content] with a ripple while pressed, light or dark to show on the [under] colour. */
+    private fun pressable(content: Drawable?, r: Int, under: Int): Drawable = ripple(content, dp(r).toFloat(), under)
 
     fun text(t: CharSequence, size: Float, color: Int = TEXT, bold: Boolean = false) = TextView(a).apply {
         text = t; textSize = size; setTextColor(color); typeface = if (bold) Fonts.bold else Fonts.regular
@@ -74,10 +80,10 @@ class PhoneUi(private val a: Activity) {
     }
 
     /** Square icon tile: a drawable, a web icon, or an emoji. */
-    fun icon(sizeDp: Int = 40, bg: Int = 0xFF2F3B36.toInt(), drawable: Drawable? = null, url: String? = null, emoji: String? = null, res: Int = 0): View =
+    fun icon(sizeDp: Int = 40, bg: Int = Look.DARK.line, drawable: Drawable? = null, url: String? = null, emoji: String? = null, res: Int = 0): View =
         FrameLayout(a).apply {
             // One calm tile for every symbol; only green, red and grey carry a meaning (on, a problem, off).
-            background = rounded(if (res == 0 || bg == GREEN || bg == RED || bg == MUTED) bg else 0xFF2F3B36.toInt(), 11)
+            background = rounded(if (res == 0 || bg == GREEN || bg == RED || bg == MUTED) bg else LINE, 11)
             clipToOutline = true
             if (emoji != null) addView(text(emoji, sizeDp * 0.45f).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(MATCH, MATCH))
             if (drawable != null || url != null || res != 0) addView(ImageView(a).apply {
@@ -99,16 +105,18 @@ class PhoneUi(private val a: Activity) {
             if (!sub.isNullOrBlank()) addView(text(sub, 13f, MUTED).apply { maxLines = 6; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(2), 0, 0) })
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         right.forEach { addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8) }) }
-        if (onClick != null) { isClickable = true; setOnClickListener { onClick() } }
+        // The row has no background of its own (the card's shows through): only the press is drawn.
+        if (onClick != null) { background = pressable(null, 0, CARD); isClickable = true; setOnClickListener { onClick() } }
     }
 
     fun chevron(): View = text("›", 24f, MUTED).apply { setPadding(dp(6), 0, dp(2), dp(2)) }
 
     /** Small rounded button. filled = coloured background; otherwise outlined. */
-    fun pill(label: String, color: Int = BLUE, filled: Boolean = false, onClick: () -> Unit): TextView = text(label, 13f, if (filled) Fonts.on(color) else color, bold = true).apply {
+    fun pill(label: String, color: Int = PLAIN, filled: Boolean = false, onClick: () -> Unit): TextView = text(label, 13f, if (filled) Fonts.on(color) else color, bold = true).apply {
         gravity = Gravity.CENTER
         minWidth = dp(44)
-        background = if (filled) rounded(color, 999) else rounded(Color.TRANSPARENT, 999, color)
+        minHeight = dp(48)
+        background = if (filled) pressable(rounded(color, 999), 999, color) else pressable(rounded(Color.TRANSPARENT, 999, color), 999, CARD)
         setPadding(dp(14), dp(8), dp(14), dp(8))
         setOnClickListener { onClick() }
     }
@@ -116,7 +124,7 @@ class PhoneUi(private val a: Activity) {
     /** Full-width button. */
     fun bigButton(label: String, color: Int = ACCENT, filled: Boolean = true, onClick: () -> Unit): View = text(label, 16f, if (filled) Fonts.on(color) else color, bold = true).apply {
         gravity = Gravity.CENTER
-        background = if (filled) rounded(color, 14) else rounded(CARD, 14)
+        background = pressable(rounded(if (filled) color else CARD, 14), 14, if (filled) color else CARD)
         setPadding(dp(16), dp(14), dp(16), dp(14))
         setOnClickListener { onClick() }
     }
@@ -133,3 +141,8 @@ class PhoneUi(private val a: Activity) {
 
     fun lp(top: Int = 0) = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(top) }
 }
+
+/** A touch ripple over [content] (or nothing), clipped to corners of [radius] px, visible on the [under] colour. */
+internal fun ripple(content: Drawable?, radius: Float, under: Int): Drawable = RippleDrawable(
+    ColorStateList.valueOf((Fonts.on(under) and 0x00FFFFFF) or 0x40000000), content,
+    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = radius })

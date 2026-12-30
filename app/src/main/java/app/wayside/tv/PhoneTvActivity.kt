@@ -55,7 +55,7 @@ class PhoneTvActivity : AppCompatActivity() {
         sources.forEachIndexed { i, s ->
             val status = st[s.id]
             val card = u.card().apply { setPadding(dp(14), dp(14), dp(14), dp(12)) }
-            val letterColor = intArrayOf(P.ACCENT, P.BLUE, 0xFF8E5BF5.toInt(), P.GREEN)[i % 4]
+            val letterColor = intArrayOf(P.ACCENT, P.PLAIN, 0xFF8E5BF5.toInt(), P.GREEN)[i % 4]
             card.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(u.text("${'A' + i}", 18f, android.graphics.Color.WHITE, bold = true).apply {
@@ -89,9 +89,9 @@ class PhoneTvActivity : AppCompatActivity() {
             if (details.isNotEmpty()) card.addView(u.text(details.joinToString("\n"), 13f, P.MUTED).apply { setPadding(dp(16), dp(4), 0, 0) })
             card.addView(LinearLayout(this).apply {
                 setPadding(0, dp(12), 0, 0)
-                addView(u.pill("↑ Up", P.BLUE) { TvSources.move(this@PhoneTvActivity, s.id, -1); render() }.apply { isEnabled = i > 0; alpha = if (i > 0) 1f else 0.35f })
+                addView(u.pill("↑ Up", P.PLAIN) { TvSources.move(this@PhoneTvActivity, s.id, -1); render() }.apply { isEnabled = i > 0; alpha = if (i > 0) 1f else 0.35f })
                 addView(u.space(0), LinearLayout.LayoutParams(dp(8), 1))
-                addView(u.pill(tr("↓ Down"), P.BLUE) { TvSources.move(this@PhoneTvActivity, s.id, 1); render() }.apply { isEnabled = i < sources.size - 1; alpha = if (i < sources.size - 1) 1f else 0.35f })
+                addView(u.pill(tr("↓ Down"), P.PLAIN) { TvSources.move(this@PhoneTvActivity, s.id, 1); render() }.apply { isEnabled = i < sources.size - 1; alpha = if (i < sources.size - 1) 1f else 0.35f })
                 addView(android.view.View(this@PhoneTvActivity), LinearLayout.LayoutParams(0, 1, 1f))
                 addView(u.pill(tr("Remove"), P.RED) {
                     AlertDialog.Builder(this@PhoneTvActivity).setTitle(tr("Remove %1\$s?", s.name))
@@ -101,18 +101,18 @@ class PhoneTvActivity : AppCompatActivity() {
             })
             card.addView(LinearLayout(this).apply {
                 setPadding(0, dp(8), 0, 0)
-                addView(u.pill(tr("Channels to load"), P.BLUE) { chooseFilter(s, isNew = false) })
+                addView(u.pill(tr("Channels to load"), P.PLAIN) { chooseFilter(s, isNew = false) })
                 addView(u.space(0), LinearLayout.LayoutParams(dp(8), 1))
-                addView(u.pill(tr("Backup servers"), P.BLUE) { backupsDialog(s) })
+                addView(u.pill(tr("Backup servers"), P.PLAIN) { backupsDialog(s) })
             })
             list.addView(card, u.lp(if (i == 0) 0 else 10))
         }
         list.addView(u.space(14))
         list.addView(u.bigButton(tr("+  Add a playlist")) { addSourceDialog() })
         list.addView(u.space(10))
-        list.addView(u.bigButton(tr("Import from Cable TV"), P.BLUE, filled = false) { cableTvPicker.launch(arrayOf("*/*")) })
+        list.addView(u.bigButton(tr("Import from Cable TV"), P.PLAIN, filled = false) { cableTvPicker.launch(arrayOf("*/*")) })
         list.addView(u.space(10))
-        list.addView(u.bigButton(if (TvRepo.loading) tr("Updating…") else tr("↻  Check playlists & reload channels"), P.BLUE, filled = false) {
+        list.addView(u.bigButton(if (TvRepo.loading) tr("Updating…") else tr("↻  Check playlists & reload channels"), P.PLAIN, filled = false) {
             TvRepo.refresh(this); toast(tr("Updating channels, logos and guide…"))
         })
         if (TvRepo.channels.isNotEmpty()) list.addView(u.note(tr("%1\$s channels after merging all playlists.", TvRepo.channels.size)))
@@ -121,7 +121,7 @@ class PhoneTvActivity : AppCompatActivity() {
         val folders = u.card()
         val favs = TvRepo.favourites(this)
         u.addRow(folders, u.row(u.icon(res = app.wayside.R.drawable.ms_favorite, bg = 0xFF3A1A22.toInt()), tr("Favourites"), "${favs.size} channels", null,
-            u.pill(tr("Edit"), P.BLUE) { pickChannels("Favourites", TvRepo.favourites(this)) { keys ->
+            u.pill(tr("Edit"), P.PLAIN) { pickChannels("Favourites", TvRepo.favourites(this)) { keys ->
                 val cur = TvRepo.favourites(this)
                 (cur - keys.toSet()).forEach { TvRepo.toggleFavourite(this, it) }
                 (keys - cur.toSet()).forEach { TvRepo.toggleFavourite(this, it) }
@@ -129,7 +129,7 @@ class PhoneTvActivity : AppCompatActivity() {
             } }))
         TvRepo.folders(this).forEach { (name, keys) ->
             u.addRow(folders, u.row(u.icon(res = app.wayside.R.drawable.ms_folder), name, "${keys.size} channels", null,
-                u.pill(tr("Edit"), P.BLUE) { pickChannels(name, keys) { picked -> saveFolder(name, picked) } },
+                u.pill(tr("Edit"), P.PLAIN) { pickChannels(name, keys) { picked -> saveFolder(name, picked) } },
                 u.pill(tr("Delete"), P.RED) { val f = TvRepo.folders(this@PhoneTvActivity); f.remove(name); TvRepo.saveFolders(this@PhoneTvActivity, f); render() }))
         }
         u.addRow(folders, u.row(u.icon(res = app.wayside.R.drawable.ms_add), tr("New folder"), tr("e.g. Football, Kids, News"), {

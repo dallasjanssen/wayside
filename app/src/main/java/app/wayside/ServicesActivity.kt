@@ -67,8 +67,8 @@ class ServicesActivity : AppCompatActivity() {
             found++
             u.addRow(card, u.row(u.icon(url = Sites.iconUrl(s), res = if (s.discreet) R.drawable.ms_web else 0), s.name,
                 Site.shownHost(s.url) + if (s.desktop) tr(" · computer version") else tr(" · phone version"), { options(i, s) },
-                u.pill("↑", PhoneUi.BLUE) { move(i, -1) }.apply { alpha = if (i > 0) 1f else 0.3f },
-                u.pill("↓", PhoneUi.BLUE) { move(i, 1) }.apply { alpha = if (i < mine.size - 1) 1f else 0.3f },
+                u.pill("↑", PhoneUi.PLAIN) { move(i, -1) }.apply { alpha = if (i > 0) 1f else 0.3f },
+                u.pill("↓", PhoneUi.PLAIN) { move(i, 1) }.apply { alpha = if (i < mine.size - 1) 1f else 0.3f },
                 u.pill("✕", PhoneUi.RED) { confirmRemove(i, s) }))
         }
         if (mine.isEmpty() && q.isEmpty()) u.addRow(card, u.row(u.icon(res = app.wayside.R.drawable.ms_add), tr("Nothing here yet"), tr("Add services from the list below")))

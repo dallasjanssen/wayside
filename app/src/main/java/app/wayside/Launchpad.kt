@@ -43,20 +43,29 @@ class LaunchpadView(private val a: Activity, private val problems: View, private
         override fun run() { refresh(); postDelayed(this, 1000) }
     }
 
-    fun start() { removeCallbacks(tick); post(tick) }
-    fun stop() { removeCallbacks(tick) }
+    /** What plays now comes from [CarMedia]'s own read of the car screen. */
+    private val nowListener: (NowInfo) -> Unit = { showNow(it) }
+
+    fun start() {
+        removeCallbacks(tick); post(tick)
+        if (nowListener !in CarMedia.listeners) CarMedia.listeners.add(nowListener)
+        CarMedia.pollNow()
+    }
+    fun stop() { removeCallbacks(tick); CarMedia.listeners.remove(nowListener) }
 
     /** Draw everything again on the next tick (back from a screen that may have changed the sites or tiles). */
     fun rebuild() { shown = "" }
 
-    /** Rebuilds when the car connects or the look changes; otherwise only the player updates. */
+    /** Rebuilds when the car connects or the look changes; the player updates on its own. */
     fun refresh() {
         p = Look.of(a)
         val ui = CarController.ui
         val state = (if (ui == null) "off" else "in") + p.dark + WatchStore.version + Tiles.sectionsOff(a).sorted().joinToString()
         (parent as? View)?.setBackgroundColor(p.bg)
-        if (state != shown) { shown = state; build(ui) }
-        updateNow(ui)
+        if (state != shown) {
+            shown = state; build(ui)
+            if (ui != null) { CarMedia.current?.let(::showNow); CarMedia.pollNow() }
+        }
     }
 
     private fun build(ui: CarUi?) {
@@ -182,17 +191,14 @@ class LaunchpadView(private val a: Activity, private val problems: View, private
 
     // ---------- the player ----------
 
-    private fun updateNow(ui: CarUi?) {
+    private fun showNow(n: NowInfo) {
         val t = nowTitle ?: return
-        if (ui == null) { t.text = tr("Nothing playing"); nowSub?.text = ""; setPlaying(false); return }
-        ui.nowInfo { n ->
-            nowSource?.text = if (n.title.isBlank()) "" else "Wayside"
-            if (n.title.isBlank()) { t.text = tr("Nothing playing"); nowSub?.text = ""; nowBar?.progress = 0; setPlaying(false); return@nowInfo }
-            t.text = n.title; nowSub?.text = n.subtitle
-            nowBar?.progress = if (n.durationMs > 0) ((n.positionMs * 1000) / n.durationMs).toInt().coerceIn(0, 1000) else 0
-            if (n.art != lastArt) { lastArt = n.art; nowArt?.let { Images.load(n.art, it) } }
-            setPlaying(n.playing)
-        }
+        nowSource?.text = if (n.title.isBlank()) "" else "Wayside"
+        if (n.title.isBlank()) { t.text = tr("Nothing playing"); nowSub?.text = ""; nowBar?.progress = 0; setPlaying(false); return }
+        t.text = n.title; nowSub?.text = n.subtitle
+        nowBar?.progress = if (n.durationMs > 0) ((n.positionMs * 1000) / n.durationMs).toInt().coerceIn(0, 1000) else 0
+        if (n.art != lastArt) { lastArt = n.art; nowArt?.let { Images.load(n.art, it) } }
+        setPlaying(n.playing)
     }
 
     private fun setPlaying(on: Boolean) {
@@ -201,12 +207,12 @@ class LaunchpadView(private val a: Activity, private val problems: View, private
 
     private fun mediaPlayPause() {
         CarController.ui?.mediaPlayPause(null)
-        postDelayed({ refresh() }, 300)
+        postDelayed({ CarMedia.pollNow() }, 300)
     }
 
     private fun mediaSkip(forward: Boolean) {
         CarController.ui?.mediaSkip(forward)
-        postDelayed({ refresh() }, 500)
+        postDelayed({ CarMedia.pollNow() }, 500)
     }
 
     // ---------- building blocks ----------
@@ -229,7 +235,7 @@ class LaunchpadView(private val a: Activity, private val problems: View, private
         orientation = VERTICAL
         gravity = Gravity.CENTER
         setPadding(dp(6), dp(12), dp(6), dp(10))
-        background = round(p.card, 16, stroke = if (!p.dark) p.line else 0)
+        background = ripple(round(p.card, 16, stroke = if (!p.dark) p.line else 0), dp(16).toFloat(), p.card)
         val circle = FrameLayout(a).apply { background = round(hue.bg(p), 99) }
         val iv = ImageView(a).apply {
             setImageResource(ic)
@@ -259,7 +265,7 @@ class LaunchpadView(private val a: Activity, private val problems: View, private
 
     private fun remoteButton(ic: Int, label: String, onClick: () -> Unit): View = LinearLayout(a).apply {
         orientation = VERTICAL; gravity = Gravity.CENTER
-        background = round(p.card, 14, stroke = if (p.dark) 0 else p.line)
+        background = ripple(round(p.card, 14, stroke = if (p.dark) 0 else p.line), dp(14).toFloat(), p.card)
         addView(icon(ic, p.text), LayoutParams(dp(22), dp(22)))
         addView(text(label, 12f, p.text).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(2), dp(4), dp(2), 0) })
         contentDescription = label

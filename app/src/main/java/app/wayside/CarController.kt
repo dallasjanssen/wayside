@@ -265,6 +265,7 @@ object CarController {
 
     fun home() = ui?.showHome()
     fun back() = ui?.back()
+    fun hasBack() = ui?.hasBack() == true
     fun toggleFill() = ui?.toggleFill()
     fun applyAudioDelay(ms: Int) = ui?.applyAudioDelay(ms)
     fun typeText(text: String) = ui?.typeText(text)
@@ -462,7 +463,8 @@ object CarController {
         }
         val u = ui ?: return
         // A page that zooms by itself (a map) gets two fingers, as on a phone; any other page is zoomed by the browser.
-        if (u.webFront && u.pageOwnsPinch) pinch(focusX, focusY, factor) else u.web.zoomBy(factor.coerceIn(0.5f, 2f))
+        if (!u.webFront) return // never the page hidden behind another screen
+        if (u.pageOwnsPinch) pinch(focusX, focusY, factor) else u.web.zoomBy(factor.coerceIn(0.5f, 2f))
     }
 
     // ---------- pinch: Android Auto only says "scale by this much", so two fingers are played from it ----------

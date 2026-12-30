@@ -35,8 +35,8 @@ class TilesActivity : AppCompatActivity() {
         all.forEachIndexed { i, t ->
             val off = t.key in hidden
             val pills = mutableListOf(
-                u.pill("↑", PhoneUi.BLUE) { moveTo(t, all.getOrNull(i - 1)) }.apply { alpha = if (i > 0) 1f else 0.3f },
-                u.pill("↓", PhoneUi.BLUE) { moveTo(t, all.getOrNull(i + 1)) }.apply { alpha = if (i < all.size - 1) 1f else 0.3f },
+                u.pill("↑", PhoneUi.PLAIN) { moveTo(t, all.getOrNull(i - 1)) }.apply { alpha = if (i > 0) 1f else 0.3f },
+                u.pill("↓", PhoneUi.PLAIN) { moveTo(t, all.getOrNull(i + 1)) }.apply { alpha = if (i < all.size - 1) 1f else 0.3f },
             )
             if (t.builtIn) pills += u.pill(if (off) tr("Hidden") else tr("Shown"), if (off) PhoneUi.MUTED else PhoneUi.GREEN, filled = !off) {
                 Tiles.setHidden(this, t.key, !off); render()
@@ -45,7 +45,7 @@ class TilesActivity : AppCompatActivity() {
         }
         col.addView(c)
         col.addView(u.space(12))
-        col.addView(u.bigButton(tr("Reset to the standard order"), PhoneUi.BLUE, filled = false) { Tiles.reset(this); render() })
+        col.addView(u.bigButton(tr("Reset to the standard order"), PhoneUi.PLAIN, filled = false) { Tiles.reset(this); render() })
         col.addView(u.space(24))
     }
 

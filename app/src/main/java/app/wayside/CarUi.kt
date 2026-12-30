@@ -19,6 +19,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
+import app.wayside.core.CarScreens
+import app.wayside.core.CarScreens.Screen
 import java.net.URLEncoder
 
 /** Everything drawn on the car screen: home (continue watching, apps), the browser and the players. */
@@ -32,6 +34,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private val home = ScrollView(ctx)
     /** Calm moving background behind the home screen (switch on the phone: Car screen → Moving background). */
     private val ambient = AmbientView(ctx) { home.visibility == VISIBLE && AmbientView.isOn(context) }
+    /** Which screen is in front and what fills the car screen; [applyChrome] shows the sidebar and bars to match. */
+    private val screens = CarScreens()
     private val homeContent = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     // Declared before the init block that registers it (Kotlin sets properties in order).
     private val watchListener: () -> Unit = { if (home.visibility == VISIBLE) rebuildHome() }
@@ -56,7 +60,6 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private val signInWatch = object : Runnable {
         override fun run() {
             val pageInFront = focusPanel() == null && web.url != null && !withToolbar
-            if (pageInFront) web.evaluateJavascript(Js.OWNS_PINCH) { r -> pageOwnsPinch = r == "true" }
             if (!pageInFront) signInOnPhone.visibility = GONE
             else web.evaluateJavascript(Js.HAS_PASSWORD_BOX) { r -> signInOnPhone.visibility = if (r == "true") VISIBLE else GONE }
             postDelayed(this, 3000)
@@ -91,11 +94,11 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(BG)
             setPadding(dp(16), 0, dp(16), 0)
-            addView(webBarTitle.apply { setTextColor(0xFFB3B9C4.toInt()); textSize = 15f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
+            addView(webBarTitle.apply { setTextColor(Look.DARK.muted); textSize = 15f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
                 LinearLayout.LayoutParams(0, WRAP, 1f))
             // On a sign-in form: do it on the phone instead, where the password manager can fill it in.
             addView(signInOnPhone.apply {
-                text = tr("Sign in on your phone"); textSize = 15f; setTextColor(0xFF101614.toInt()); visibility = GONE
+                text = tr("Sign in on your phone"); textSize = 15f; setTextColor(Look.DARK.bg); visibility = GONE
                 background = rounded(0xFFF3F4F6.toInt(), dp(16).toFloat())
                 setPadding(dp(16), dp(6), dp(16), dp(6))
                 setOnClickListener { openSignInOnPhone() }
@@ -103,7 +106,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             // Page size: smaller shows more of a site (its video controls), bigger is easier to read. Tap the number for automatic.
             addView(zoomButton("−", tr("Smaller page")) { stepPageZoom(bigger = false) }, LinearLayout.LayoutParams(dp(44), dp(40)).apply { leftMargin = dp(10) })
             addView(pageZoomLabel.apply {
-                setTextColor(0xFFB3B9C4.toInt()); textSize = 14f; gravity = Gravity.CENTER
+                setTextColor(Look.DARK.muted); textSize = 14f; gravity = Gravity.CENTER
                 contentDescription = tr("Automatic page size")
                 setOnClickListener { setPageZoom(0) }
             }, LinearLayout.LayoutParams(dp(52), dp(40)))
@@ -160,9 +163,14 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private fun setupWeb(w: WebView) {
         WebSetup.configure(w, context.applicationContext)
         w.addJavascriptInterface(CarKeys, "WaysideCarKeys") // tapping a text box opens the car keyboard
-        w.webViewClient = CarHubWebClient(::webGone)
+        w.webViewClient = CarHubWebClient(::webGone, ::pageLoaded)
         w.webChromeClient = CarHubChromeClient(context.applicationContext, ::showFullscreen, ::hideFullscreen)
         w.setBackgroundColor(Color.BLACK)
+    }
+
+    /** A page finished loading: ask once whether it zooms by itself (a map), for the car's pinch. */
+    private fun pageLoaded(w: WebView) {
+        if (w === web && !withToolbar) w.evaluateJavascript(Js.OWNS_PINCH) { r -> pageOwnsPinch = r == "true" }
     }
 
     /**
@@ -170,7 +178,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
      * page takes the old one's place and opens the same address again, with a short note on the car screen.
      */
     private fun webGone(url: String?) {
+        webFill(false) // the new page starts in its usual place; a filled video can be filled again
         exitFullscreen()
+        pageOwnsPinch = false
         val n = PageWebView(context)
         setupWeb(n)
         WebSetup.setDesktop(n, desktop)
@@ -210,8 +220,14 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     /** The car session is over for good: free every page and player it used (a new session builds new ones). */
     fun destroy() {
         exitFullscreen()
+        stopTimers()
         WebViews.dispose(web)
+    }
+
+    private fun stopTimers() {
         removeCallbacks(signInWatch)
+        removeCallbacks(garageReset)
+        CarMedia.listeners.remove(nowListener)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -238,11 +254,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     fun open(url: String, desktopMode: Boolean) {
         if (sectionOff("x:streaming") && Sites.forUrl(context, url) != null) { showHome(); return } // Streaming turned off in Sections
         lastOwn = null // something new takes over the players
-        exitFullscreen()
-        hideMirror()
-        hideVideos()
-        hideMedia()
-        hideTv()
+        switchTo(Screen.WEB)
+        pageOwnsPinch = false
         desktop = Sites.desktopFor(url, desktopMode)
         webBarTitle.text = Sites.forUrl(context, url)?.name ?: Site.baseHost(url)
         WebSetup.setDesktop(web, desktop)
@@ -256,13 +269,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     fun showTv() {
         if (sectionOff("b:tv")) { showHome(); return } // turned off in Sections
         lastOwn = null // something new takes over the players
-        exitFullscreen()
-        hideMirror()
-        hideVideos()
-        hideMedia()
-        web.evaluateJavascript(Js.PAUSE_ALL, null)
-        home.visibility = GONE
-        ambient.visibility = GONE
+        switchTo(Screen.TV)
         tv.visibility = VISIBLE
         tv.render()
         tvFull(tv.isPlayerFull)
@@ -297,17 +304,39 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     fun showHome() {
-        webFill(false)
-        exitFullscreen()
-        hideMirror()
-        hideVideos()
-        hideMedia()
-        hideTv() // no Live TV running unseen behind the home screen
+        switchTo(Screen.HOME) // no Live TV running unseen behind the home screen
         rebuildHome()
         home.visibility = VISIBLE // the page keeps playing underneath
         syncAmbient()
         updateSidebar()
         updateHomeNow()
+    }
+
+    /**
+     * Before another screen comes to the front: ends any full screen, closes the screens left behind and, for one
+     * of Wayside's own players, pauses the web page (home keeps it playing underneath).
+     */
+    private fun switchTo(to: Screen) {
+        webFill(false)
+        exitFullscreen()
+        if (to != Screen.MIRROR) hideMirror()
+        if (to != Screen.VIDEOS) hideVideos()
+        if (to != Screen.MEDIA) hideMedia()
+        if (to != Screen.TV) hideTv()
+        screens.show(to)
+        applyChrome()
+        if (to != Screen.WEB && to != Screen.HOME) web.evaluateJavascript(Js.PAUSE_ALL, null)
+        if (to != Screen.HOME) { home.visibility = GONE; ambient.visibility = GONE }
+    }
+
+    /** The sidebar, the web title bar and the full-screen buttons, as [screens] says. */
+    private fun applyChrome() {
+        sidebar.visibility = if (screens.sidebarShown) VISIBLE else GONE
+        webBar.visibility = if (screens.webBarShown) VISIBLE else GONE
+        if (screens.fillButtonsShown) {
+            fillExit.visibility = VISIBLE; fillZoom.visibility = VISIBLE
+            fillExit.bringToFront(); fillZoom.bringToFront()
+        } else if (fillButtons.isInitialized()) { fillExit.visibility = GONE; fillZoom.visibility = GONE }
     }
 
     /** The moving background shows only together with the home screen (it would cover web pages otherwise). */
@@ -346,6 +375,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     fun reloadAfterPhoneSignIn() { if (web.url != null) web.reload() }
 
     private fun showWeb() {
+        screens.show(Screen.WEB)
         home.visibility = GONE
         ambient.visibility = GONE
         web.visibility = VISIBLE
@@ -360,11 +390,13 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         if (tv.visibility == VISIBLE) { if (!tv.back()) showHome(); return }
         when {
             fullscreen.visibility == VISIBLE -> { fsCallback?.onCustomViewHidden(); hideFullscreen() }
-            home.visibility == VISIBLE -> if (web.url != null && !streamingPageOff()) showWeb() else nothingBack()
+            home.visibility == VISIBLE -> if (pageBehindHome()) showWeb() else nothingBack()
             web.canGoBack() -> web.goBack()
             else -> showHome()
         }
     }
+
+    private fun pageBehindHome() = web.url != null && !streamingPageOff()
 
     /**
      * Back on Wayside's home with nothing behind it: say so, instead of a button that seems not to work (testers kept
@@ -379,11 +411,12 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         android.widget.Toast.makeText(context, tr("You're on Wayside's home: there's nothing to go back to."), android.widget.Toast.LENGTH_SHORT).show()
     }
 
+    /** Whether [back] has somewhere to go: at home, only back to the page behind it. */
+    fun hasBack(): Boolean = screens.hasBack(pageBehindHome())
+
     /** Back from the car's controls. Returns false when there's nothing to go back to (so the app can close). */
     fun handleBack(): Boolean {
-        if (mirror.visibility == VISIBLE || videos.visibility == VISIBLE || media.visibility == VISIBLE || tv.visibility == VISIBLE) { back(); return true }
-        if (fullscreen.visibility != VISIBLE && home.visibility == VISIBLE && web.url == null) return false
-        if (fullscreen.visibility != VISIBLE && home.visibility == VISIBLE) return false
+        if (!hasBack()) return false
         back()
         return true
     }
@@ -423,7 +456,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private fun buildSidebar(): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setBackgroundColor(0xFF101614.toInt())
+        setBackgroundColor(Look.DARK.bg)
         setPadding(0, dp(10), 0, dp(10))
         // On a short screen the buttons shrink to fit instead of being cut off at the bottom. Sized for all of
         // them, shown or not, so they don't change size from screen to screen.
@@ -460,7 +493,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
      * too, like a site's own full screen. A ✕ in the corner or the car's back button bring them back.
      */
     fun toggleFill() {
-        if (home.visibility == VISIBLE) return
+        if (screens.front != Screen.WEB) return
         if (webFull) { webFill(false); return }
         web.evaluateJavascript(Js.fillVideo("on", fillPos(), tr("Full video · hold the button to move it"))) { r -> if (r?.contains("on") == true) webFill(true) }
     }
@@ -472,7 +505,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         web.evaluateJavascript(Js.fillVideo("on", fillPos(), "")) { r -> if (r?.contains("on") == true) webFill(true) }
     }
 
-    private var webFull = false
+    private val webFull get() = screens.webFull
+    /** The ✕ and fit buttons are made the first time a video fills the screen. */
+    private val fillButtons = lazy { fillExit; fillZoom }
     private val fillExit by lazy {
         TextView(context).apply {
             text = "✕"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; alpha = 0.8f; visibility = GONE
@@ -497,16 +532,15 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     private fun webFill(on: Boolean) {
-        if (on == webFull) return
-        webFull = on
+        // A page's late answer must not fill the screen once another screen is in front.
+        if (on == webFull || (on && screens.front != Screen.WEB)) return
+        screens.webFull = on
         applyPageZoom()
         if (!on) web.evaluateJavascript(Js.fillVideo("off", fillPos(), ""), null)
         (web.layoutParams as? FrameLayout.LayoutParams)?.let { it.leftMargin = if (on) 0 else dp(SIDEBAR_DP); it.topMargin = if (on) 0 else dp(WEB_BAR_DP); it.rightMargin = 0; it.bottomMargin = 0; web.layoutParams = it }
-        sidebar.visibility = if (on) GONE else VISIBLE
-        webBar.visibility = if (on) GONE else VISIBLE
-        fillExit.visibility = if (on) VISIBLE else GONE
-        fillZoom.visibility = if (on) VISIBLE else GONE
-        if (on) { fillExit.bringToFront(); fillZoom.bringToFront(); applyFit(fitMode(), label = false) }
+        if (on) fillButtons.value
+        applyChrome()
+        if (on) applyFit(fitMode(), label = false)
     }
 
     // ---- 5.0: how the full-screen video fits, chosen per site: Fit (whole picture), Fill (edges cut), Stretch ----
@@ -521,7 +555,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     /** Applies [mode] to the page's video (the site's own full screen and Wayside's fill) and shows its name. */
     private fun applyFit(mode: String, label: Boolean) {
-        fillZoom.setColorFilter(if (mode == "fit") Color.WHITE else 0xFFFFC53D.toInt())
+        fillZoom.setColorFilter(if (mode == "fit") Color.WHITE else Look.DARK.accent)
         val name = when (mode) { "fill" -> tr("Fill · edges cut"); "stretch" -> tr("Stretch"); else -> tr("Fit · whole picture") }
         web.evaluateJavascript(Js.videoFit(mode, if (label) name else ""), null)
     }
@@ -537,8 +571,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         setImageResource(R.drawable.ic_fill); setPadding(dp(10), dp(10), dp(10), dp(10)); alpha = 0.8f
         background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
         contentDescription = tr("How the video fits the screen")
-        setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFFFFC53D.toInt())
-        setOnClickListener { nextFit(); setColorFilter(if (fitMode() == "fit") Color.WHITE else 0xFFFFC53D.toInt()) }
+        setColorFilter(if (fitMode() == "fit") Color.WHITE else Look.DARK.accent)
+        setOnClickListener { nextFit(); setColorFilter(if (fitMode() == "fit") Color.WHITE else Look.DARK.accent) }
     }
 
     /** Hold the fill button: the filled video moves centre → left → right (for a passenger in the back). */
@@ -589,7 +623,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     private fun pill(t: String, onClick: () -> Unit) = label(t, 14f, bold = true).apply {
-        background = rounded(0xFF222C28.toInt(), dp(16).toFloat())
+        background = rounded(Look.DARK.card2, dp(16).toFloat())
         setPadding(dp(14), dp(7), dp(14), dp(7))
         setOnClickListener { onClick() }
     }
@@ -606,7 +640,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             setOnClickListener { fsCallback?.onCustomViewHidden(); hideFullscreen() }
         }, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.START).apply { leftMargin = dp(10); topMargin = dp(10) })
         (fullscreen.layoutParams as? FrameLayout.LayoutParams)?.let { it.leftMargin = 0; fullscreen.layoutParams = it }
-        sidebar.visibility = GONE
+        screens.pageFull = true
+        applyChrome()
         fullscreen.visibility = VISIBLE
         fsCallback = cb
         fullscreen.addView(fitButton(), FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.START).apply { leftMargin = dp(62); topMargin = dp(10) })
@@ -621,19 +656,22 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     // Live TV playing in the car: the channel fills the car screen like a site's full screen does. The player's
     // own close button and the car's back button stop it, and the sidebar comes back.
-    private var tvIsFull = false
+    private var tvWide = false
     private fun tvFull(on: Boolean) {
-        if (on == tvIsFull) return
-        tvIsFull = on
-        (tv.layoutParams as? FrameLayout.LayoutParams)?.let { it.leftMargin = if (on) 0 else dp(SIDEBAR_DP); it.topMargin = 0; it.rightMargin = 0; it.bottomMargin = 0; tv.layoutParams = it }
-        if (fullscreen.visibility != VISIBLE) sidebar.visibility = if (on) GONE else VISIBLE
+        screens.tvFull = on
+        if (on != tvWide) {
+            tvWide = on
+            (tv.layoutParams as? FrameLayout.LayoutParams)?.let { it.leftMargin = if (on) 0 else dp(SIDEBAR_DP); it.topMargin = 0; it.rightMargin = 0; it.bottomMargin = 0; tv.layoutParams = it }
+        }
+        applyChrome()
     }
 
     private fun hideFullscreen() {
         fullscreen.removeAllViews()
         fullscreen.visibility = GONE
         (fullscreen.layoutParams as? FrameLayout.LayoutParams)?.let { it.leftMargin = dp(SIDEBAR_DP); it.topMargin = 0; it.rightMargin = 0; it.bottomMargin = 0; fullscreen.layoutParams = it }
-        sidebar.visibility = VISIBLE
+        screens.pageFull = false
+        if (::sidebar.isInitialized) applyChrome()
         fsCallback = null
     }
 
@@ -687,13 +725,13 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private fun garageView(): View = TextView(context).apply {
         val s = garage
         text = when (s) {
-            GarageButton.State.ARMED -> "Tap again"; GarageButton.State.SENDING -> "Sending"
-            GarageButton.State.SENT -> "Sent"; GarageButton.State.FAILED -> "No answer"; else -> GarageButton.name(context)
+            GarageButton.State.ARMED -> tr("Tap again"); GarageButton.State.SENDING -> tr("Sending")
+            GarageButton.State.SENT -> tr("Sent"); GarageButton.State.FAILED -> tr("No answer"); else -> GarageButton.name(context)
         }
-        val bg = when (s) { GarageButton.State.ARMED -> 0xFFFFC53D.toInt(); GarageButton.State.SENT -> 0xFF3DD68C.toInt(); GarageButton.State.FAILED -> 0xFFFF5252.toInt(); else -> 0xFF2F3B36.toInt() }
-        val ink = if (s == GarageButton.State.READY || s == GarageButton.State.SENDING) Color.WHITE else 0xFF101614.toInt()
+        val bg = when (s) { GarageButton.State.ARMED -> Look.DARK.accent; GarageButton.State.SENT -> 0xFF3DD68C.toInt(); GarageButton.State.FAILED -> 0xFFFF5252.toInt(); else -> Look.DARK.line }
+        val ink = if (s == GarageButton.State.READY || s == GarageButton.State.SENDING) Color.WHITE else Look.DARK.bg
         textSize = 15f; setTextColor(ink); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(180)
-        setTypeface(typeface, Typeface.BOLD)
+        typeface = Fonts.bold
         val ic = context.getDrawable(R.drawable.ic_garage)?.mutate()?.apply { setTint(ink); setBounds(0, 0, dp(18), dp(18)) }
         setCompoundDrawables(ic, null, null, null); compoundDrawablePadding = dp(8)
         setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -702,35 +740,47 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         setOnClickListener { tapGarage() }
     }
 
-    /** Pauses every video/audio on the page. */
-
     // ---------- car media buttons (steering wheel) and the players' Play/Pause ----------
 
-    /** Play/pause what's on screen. [wantPlaying] null = toggle. */
-    fun mediaPlayPause(wantPlaying: Boolean?) {
+    /**
+     * Play/pause what's on screen. [wantPlaying] null = toggle. [unseen]: the car's own media buttons, which must
+     * not start a web page that isn't in front.
+     */
+    fun mediaPlayPause(wantPlaying: Boolean?, unseen: Boolean = false) {
         when {
             lastOwn == "videos" && !videos.isPlaying && !media.isPlaying && videos.nowInfo != null -> if (wantPlaying == null) videos.playPause() else videos.setPlaying(wantPlaying)
             lastOwn == "media" && !videos.isPlaying && !media.isPlaying && media.nowInfo != null -> if (wantPlaying == null) media.playPause() else media.setPlaying(wantPlaying)
             videos.visibility == VISIBLE || videos.isPlaying -> if (wantPlaying == null) videos.playPause() else videos.setPlaying(wantPlaying)
             media.visibility == VISIBLE || media.isPlaying -> if (wantPlaying == null) media.playPause() else media.setPlaying(wantPlaying)
             tv.visibility == VISIBLE && tv.isPlaying -> if (wantPlaying == null) tv.playPause() else tv.setPlaying(wantPlaying)
-            else -> if (streamingPageOff()) web.evaluateJavascript(Js.PAUSE_ALL, null) // Streaming turned off: its page stays paused
-                else web.evaluateJavascript(when (wantPlaying) { true -> Js.PLAY; false -> Js.PAUSE_ALL; null -> Js.PLAY_PAUSE }, null)
+            streamingPageOff() -> web.evaluateJavascript(Js.PAUSE_ALL, null) // Streaming turned off: its page stays paused
+            wantPlaying == false -> web.evaluateJavascript(Js.PAUSE_ALL, null)
+            unseen && screens.front != Screen.WEB -> if (wantPlaying == null) ifPagePlaying { web.evaluateJavascript(Js.PAUSE_ALL, null) }
+            else -> web.evaluateJavascript(if (wantPlaying == true) Js.PLAY else Js.PLAY_PAUSE, null)
         }
     }
 
+    private fun ifPagePlaying(then: () -> Unit) = web.evaluateJavascript(Js.IS_PLAYING) { r -> if (r == "true") then() }
+
     /** Next / previous: 30 s forward or 10 s back in a video; the next or previous channel on Live TV. */
-    fun mediaSkip(forward: Boolean) {
+    fun mediaSkip(forward: Boolean, unseen: Boolean = false) {
         when {
             lastOwn == "videos" && !videos.isPlaying && !media.isPlaying && videos.nowInfo != null -> videos.seekBy(if (forward) 30_000 else -10_000)
             lastOwn == "media" && !videos.isPlaying && !media.isPlaying && media.nowInfo != null -> media.seekBy(if (forward) 30_000 else -10_000)
             videos.visibility == VISIBLE || videos.isPlaying -> videos.seekBy(if (forward) 30_000 else -10_000)
             media.visibility == VISIBLE || media.isPlaying -> media.seekBy(if (forward) 30_000 else -10_000)
             tv.visibility == VISIBLE -> tv.stepChannel(if (forward) 1 else -1) // Live TV: next / previous channel
-            else -> if (Prefs.sp(context).getString("skip_mode", "seek") == "next")
-                web.evaluateJavascript(Js.nextVideo(forward)) { r -> if (r != "true") web.evaluateJavascript(Js.seekBy(if (forward) 30 else -10), null) }
-            else web.evaluateJavascript(Js.seekBy(if (forward) 30 else -10), null)
+            streamingPageOff() -> {}
+            unseen && screens.front != Screen.WEB -> ifPagePlaying { skipPage(forward) }
+            else -> skipPage(forward)
         }
+    }
+
+    private fun skipPage(forward: Boolean) {
+        val seek = Js.seekBy(if (forward) 30 else -10)
+        if (Prefs.sp(context).getString("skip_mode", "seek") == "next")
+            web.evaluateJavascript(Js.nextVideo(forward)) { r -> if (r != "true") web.evaluateJavascript(seek, null) }
+        else web.evaluateJavascript(seek, null)
     }
 
     /**
@@ -821,7 +871,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             addView(label(tr("Wayside"), 20f, bold = true, color = hp.text).apply { maxLines = 1; Look.brand(this, 22) }, LinearLayout.LayoutParams(0, WRAP, 1f))
             garageBox = FrameLayout(c).also { addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(14) }) }
             refreshGarageBox()
-            addView(TextClock(c).apply { format24Hour = "HH:mm"; format12Hour = "h:mm"; textSize = 20f; setTextColor(hp.text); setTypeface(typeface, Typeface.BOLD) })
+            addView(TextClock(c).apply { format24Hour = "HH:mm"; format12Hour = "h:mm"; textSize = 20f; setTextColor(hp.text); typeface = Fonts.bold })
         }, LinearLayout.LayoutParams(MATCH, dp(44)))
 
         // A new version is out: a short note (installing happens on the phone)
@@ -910,7 +960,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private var homeNowArt: ImageView? = null
     private var homeNowPlay: ImageView? = null
     private var homeNowArtUrl: String? = null
-    private val homeNowTick = Runnable { updateHomeNow() }
+    private val nowListener: (NowInfo) -> Unit = { n -> if (home.visibility == VISIBLE) showHomeNow(n) }
 
     /** What's playing in Wayside, with previous / play-pause / next. */
     private fun homeNowCard(p: Look.Palette): View = LinearLayout(context).apply {
@@ -935,7 +985,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             setOnClickListener { act(); postDelayed({ updateHomeNow() }, 400) }
         }
         addView(btn(R.drawable.ms_prev, tr("Previous"), p.card2, p.text) { mediaSkip(false) }, LinearLayout.LayoutParams(dp(56), dp(56)))
-        homeNowPlay = btn(R.drawable.ms_play, tr("Play/Pause"), p.accentStrong, Fonts.on(p.accentStrong)) { mediaPlayPause(null); updateHomeNow() }
+        homeNowPlay = btn(R.drawable.ms_play, tr("Play/Pause"), p.accentStrong, Fonts.on(p.accentStrong)) { mediaPlayPause(null) }
         addView(homeNowPlay, LinearLayout.LayoutParams(dp(64), dp(64)).apply { leftMargin = dp(10); rightMargin = dp(10) })
         addView(btn(R.drawable.ms_next, tr("Next"), p.card2, p.text) { mediaSkip(true) }, LinearLayout.LayoutParams(dp(56), dp(56)))
     }
@@ -946,20 +996,23 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private var lastOwn: String? = null
 
     /** The car's own media buttons (steering wheel, Android Auto's media card) reach Wayside's session. */
-    fun carKey(play: Boolean? = null, skip: Int = 0) { if (skip != 0) mediaSkip(skip > 0) else mediaPlayPause(play) }
+    fun carKey(play: Boolean? = null, skip: Int = 0) { if (skip != 0) mediaSkip(skip > 0, unseen = true) else mediaPlayPause(play, unseen = true) }
 
+    /** Shows what [CarMedia] last read, and asks it to read again now. */
     private fun updateHomeNow() {
-        removeCallbacks(homeNowTick)
+        if (homeNowTitle == null) return
+        CarMedia.current?.let(::showHomeNow)
+        CarMedia.pollNow()
+    }
+
+    private fun showHomeNow(n: NowInfo) {
         val t = homeNowTitle ?: return
-        nowInfo { n ->
-            homeNowBox?.visibility = if (n.title.isBlank()) GONE else VISIBLE
-            homeNowSrc?.text = if (n.title.isBlank()) "" else "Wayside"
-            t.text = n.title
-            homeNowSub?.text = n.subtitle
-            homeNowPlay?.setImageResource(if (n.playing) R.drawable.ms_pause else R.drawable.ms_play)
-            if (n.art != homeNowArtUrl) { homeNowArtUrl = n.art; homeNowArt?.let { if (n.art != null) Images.load(n.art, it) else it.setImageDrawable(null) } }
-        }
-        if (home.visibility == VISIBLE) postDelayed(homeNowTick, 2000)
+        homeNowBox?.visibility = if (n.title.isBlank()) GONE else VISIBLE
+        homeNowSrc?.text = if (n.title.isBlank()) "" else "Wayside"
+        t.text = n.title
+        homeNowSub?.text = n.subtitle
+        homeNowPlay?.setImageResource(if (n.playing) R.drawable.ms_pause else R.drawable.ms_play)
+        if (n.art != homeNowArtUrl) { homeNowArtUrl = n.art; homeNowArt?.let { if (n.art != null) Images.load(n.art, it) else it.setImageDrawable(null) } }
     }
 
     /** One card of the Continue watching row: a wide picture, how far you got, and what it is. */
@@ -1028,13 +1081,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     fun showVideos() {
         if (sectionOff("b:videos")) { showHome(); return } // turned off in Sections
-        exitFullscreen()
-        hideMirror()
-        hideMedia()
-        web.evaluateJavascript(Js.PAUSE_ALL, null)
-        hideTv()
-        home.visibility = GONE
-        ambient.visibility = GONE
+        switchTo(Screen.VIDEOS)
         videos.visibility = VISIBLE
         videos.start()
         updateSidebar()
@@ -1042,13 +1089,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     fun showMedia() {
         if (sectionOff("b:media")) { showHome(); return } // turned off in Sections
-        exitFullscreen()
-        hideMirror()
-        hideVideos()
-        web.evaluateJavascript(Js.PAUSE_ALL, null)
-        hideTv()
-        home.visibility = GONE
-        ambient.visibility = GONE
+        switchTo(Screen.MEDIA)
         media.visibility = VISIBLE
         media.start()
         updateSidebar()
@@ -1094,7 +1135,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private val mirrorListener: (Boolean) -> Unit = { updateMirrorHint() }
 
     override fun onDetachedFromWindow() {
-        removeCallbacks(signInWatch)
+        stopTimers()
+        // A pending second tap or result note is forgotten with its timer.
+        if (garage != GarageButton.State.SENDING) garage = GarageButton.State.READY
         Night.listeners.remove(nightListener)
         Mirror.listeners.remove(mirrorListener)
         // The car screen is closing (unplugged): nothing may keep playing or running unseen on the phone.
@@ -1114,6 +1157,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         super.onAttachedToWindow()
         Night.listeners.add(nightListener)
         removeCallbacks(signInWatch); postDelayed(signInWatch, 3000)
+        if (nowListener !in CarMedia.listeners) CarMedia.listeners.add(nowListener)
+        refreshGarageBox()
         if (mirrorListener !in Mirror.listeners) Mirror.listeners.add(mirrorListener)
         web.onResume()
         // A link shared from the phone before Wayside was on the car.
@@ -1144,13 +1189,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     fun showMirror(openApp: String? = null) {
         if (sectionOff(if (openApp == null) "b:remoteplay" else "a:$openApp")) { showHome(); return } // turned off in Sections
-        exitFullscreen()
-        hideVideos()
-        hideMedia()
-        web.evaluateJavascript(Js.PAUSE_ALL, null)
-        hideTv()
-        home.visibility = GONE
-        ambient.visibility = GONE
+        switchTo(Screen.MIRROR)
         mirror.visibility = VISIBLE
         updateSidebar()
         updateMirrorHint()
@@ -1170,7 +1209,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
      * Shows the coloured initials until (or if) the icon loads.
      */
     private fun siteIcon(s: Site, sizeDp: Int): View = FrameLayout(context).apply {
-        background = rounded(0xFF2F3B36.toInt(), dp(8).toFloat())
+        background = rounded(Look.DARK.line, dp(8).toFloat())
         clipToOutline = true
         addView(TextView(context).apply {
             text = s.badge; textSize = (sizeDp / 4).toFloat(); gravity = Gravity.CENTER
@@ -1198,7 +1237,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     companion object {
-        private const val BG = 0xFF101614.toInt()
+        private val BG = Look.DARK.bg
         private const val SIDEBAR_DP = 76
         private const val WEB_BAR_DP = 52
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT

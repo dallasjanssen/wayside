@@ -150,7 +150,7 @@ object WebViews {
     }
 }
 
-class CarHubWebClient(onGone: ((String?) -> Unit)? = null) : SafeWebClient(onGone) {
+class CarHubWebClient(onGone: ((String?) -> Unit)? = null, private val onLoaded: ((WebView) -> Unit)? = null) : SafeWebClient(onGone) {
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
         if (!request.isForMainFrame && AdBlock.blocks(request.url.host)) return AdBlock.emptyResponse()
         return null
@@ -193,6 +193,7 @@ class CarHubWebClient(onGone: ((String?) -> Unit)? = null) : SafeWebClient(onGon
         val delay = Prefs.sp(view.context).getInt("audio_delay_ms", 0)
         if (delay > 0) view.evaluateJavascript(Js.audioDelay(delay), null)
         CookieManager.getInstance().flush()
+        onLoaded?.invoke(view)
     }
 }
 

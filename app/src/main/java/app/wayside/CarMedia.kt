@@ -22,13 +22,22 @@ object CarMedia {
     private var art: android.graphics.Bitmap? = null
     private var artFor: NowInfo? = null
 
+    /** The now-playing cards (car home, phone): told after each read, so they don't ask the page themselves. */
+    val listeners = mutableListOf<(NowInfo) -> Unit>()
+
     private val poll = object : Runnable {
         override fun run() {
             val ui = CarController.ui
             if (ui == null) { setState(NowInfo.NONE); return }
-            ui.nowInfo { setState(it) }
+            ui.nowInfo { n -> setState(n); listeners.toList().forEach { it(n) } }
             handler.postDelayed(this, 2000)
         }
+    }
+
+    /** Reads again now (something changed on screen, or a button was pressed). */
+    fun pollNow() {
+        handler.removeCallbacks(poll)
+        handler.post(poll)
     }
 
     /** What plays now and its picture, as last read for the media card (also drawn on the cluster). */
@@ -70,7 +79,7 @@ object CarMedia {
                 override fun onFastForward() { CarController.ui?.carKey(skip = 1) }
                 override fun onRewind() { CarController.ui?.carKey(skip = -1) }
             })
-        }.also { session = it }
+        }.also { session = it; last = null; lastPlaying = false } // a new session hasn't been told anything yet
     }
 
     /** When the car (not a tap on the screen) last paused the page; 0 = it didn't. */
@@ -85,7 +94,7 @@ object CarMedia {
     }
 
     private fun setState(n: NowInfo) {
-        val s = session ?: return
+        val s = session ?: run { last = n; return }
         val prev = last
         val sameItem = n.sameItem(prev)
         // Progress the car can't work out by itself: a jump (seek) or a change of play/pause.

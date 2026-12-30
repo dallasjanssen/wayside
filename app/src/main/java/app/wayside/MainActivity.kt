@@ -102,17 +102,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (carUi != null) return // on the car's own display there is no phone page
         // First time: the welcome and set-up wizard (it marks the first run as done, even if skipped).
         // Back from "allow installing apps" with the Android Auto fix still to do: the fix carries on and the guide
         // waits, so it doesn't open behind the reinstall; it opens when Wayside comes back reinstalled.
         val fixPending = getSharedPreferences("ui", MODE_PRIVATE).getString("aa_pending", null) != null
-        if (carUi == null && installCheckFirst()) Unit // the wizard follows when this is closed
-        else if (carUi == null && !fixPending && WelcomeActivity.shouldShow(this)) startActivity(Intent(this, WelcomeActivity::class.java))
-        else if (carUi == null && Sites.isFirstRun(this)) Sites.save(this, Sites.load(this))
-        if (carUi == null) AaInstall.resumePending(this)
-        if (carUi == null) render()
-        if (carUi == null) { pad?.rebuild(); pad?.start() } // sites, favourites or history may have changed
-        if (carUi == null) Updates.check(this) { render() } // a quick look on GitHub, at most every 6 hours
+        if (installCheckFirst()) Unit // the wizard follows when this is closed
+        else if (!fixPending && WelcomeActivity.shouldShow(this)) startActivity(Intent(this, WelcomeActivity::class.java))
+        else if (Sites.isFirstRun(this)) Sites.save(this, Sites.load(this))
+        AaInstall.resumePending(this)
+        render()
+        pad?.rebuild(); pad?.start() // sites, favourites or history may have changed
+        Updates.check(this) { render() } // a quick look on GitHub, at most every 6 hours
     }
 
     /** Android Auto opens us on its own display; the phone screen is the default display. */
@@ -152,13 +153,19 @@ class MainActivity : AppCompatActivity() {
         renderSources()
     }
 
+    /** Setup problems and updates, one card each, in this order. */
     private fun renderProblems() {
         list.removeAllViews()
-        val u = ui
+        problemFixed()
+        problemLastStep()
+        problemInstaller()
+        problemSetup()
+        problemUpdate()
+    }
 
-        // Installed (or updated) without one of the installers: Android Auto then hides Wayside. First thing on the
-        // page, with the fix right there: Wayside reinstalls itself through Android's installer as if from Google Play.
-        val hideKey = installerHideKey()
+    /** The automatic fix worked and Wayside has opened on the car. */
+    private fun problemFixed() {
+        val u = ui
         if (AaInstall.confirmedCardPending(this)) {
             val card = u.card()
             u.addRow(card, u.row(u.icon(emoji = "🚗"), tr("Wayside opened in Android Auto"), tr("The fix worked: Wayside is on the car screen."), null))
@@ -169,6 +176,11 @@ class MainActivity : AppCompatActivity() {
             })
             list.addView(card, u.lp(4))
         }
+    }
+
+    /** Fixed, but Android Auto may still need Wayside ticked. */
+    private fun problemLastStep() {
+        val u = ui
         if (!installerWarning() && AaInstall.nextStepPending(this)) {
             val card = u.card()
             u.addRow(card, u.row(u.icon(emoji = "✅"), tr("Fixed: one last step in Android Auto"),
@@ -182,6 +194,14 @@ class MainActivity : AppCompatActivity() {
             })
             list.addView(card, u.lp(4))
         }
+    }
+
+    /** Installed in a way Android Auto hides. */
+    private fun problemInstaller() {
+        val u = ui
+        // Installed (or updated) without one of the installers: Android Auto then hides Wayside. The fix is right
+        // there: Wayside reinstalls itself through Android's installer as if from Google Play.
+        val hideKey = installerHideKey()
         if (installerWarning()) {
             val failed = AaInstall.triedAndFailed(this)
             val risk = AaInstall.brandRisk()
@@ -203,22 +223,16 @@ class MainActivity : AppCompatActivity() {
                     else u.pill(tr("Fix now"), PhoneUi.GREEN, filled = true) { AaInstall.start(this@MainActivity) }).apply {
                     textSize = 15f; setPadding(u.dp(14), u.dp(12), u.dp(14), u.dp(12))
                 }, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT))
-                if (!skipFix && risk == 1) addView(u.pill(tr("Fix with Shizuku"), PhoneUi.BLUE) { ShizukuInstall.start(this@MainActivity) },
+                if (!skipFix && risk == 1) addView(u.pill(tr("Fix with Shizuku"), PhoneUi.PLAIN) { ShizukuInstall.start(this@MainActivity) },
                     LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = u.dp(8) })
-                if (skipFix) addView(LinearLayout(this@MainActivity).apply {
-                    setPadding(0, u.dp(8), 0, 0)
-                    addView(u.pill("AAAI", PhoneUi.BLUE) { openLink(AaInstall.AAAI) },
-                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = u.dp(8) })
-                    addView(u.pill("UnknownAuto", PhoneUi.BLUE) { openLink(AaInstall.UNKNOWN_AUTO) },
-                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = u.dp(8) })
-                    addView(u.pill("KingInstaller", PhoneUi.BLUE) { openLink(AaInstall.KING_INSTALLER) },
-                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                })
+                if (skipFix) listOf("AAAI" to AaInstall.AAAI, "UnknownAuto" to AaInstall.UNKNOWN_AUTO, "KingInstaller" to AaInstall.KING_INSTALLER)
+                    .forEach { (name, link) -> addView(u.pill(name, PhoneUi.PLAIN) { openLink(link) },
+                        LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = u.dp(8) }) }
                 addView(LinearLayout(this@MainActivity).apply {
                     setPadding(0, u.dp(8), 0, 0)
-                    if (skipFix && !(failed && !AaInstall.retryAllowed(this@MainActivity))) addView(u.pill(tr(if (failed) "Try the fix again" else "Try the fix anyway"), PhoneUi.BLUE) { AaInstall.start(this@MainActivity) },
+                    if (skipFix && !(failed && !AaInstall.retryAllowed(this@MainActivity))) addView(u.pill(tr(if (failed) "Try the fix again" else "Try the fix anyway"), PhoneUi.PLAIN) { AaInstall.start(this@MainActivity) },
                         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = u.dp(8) })
-                    else addView(u.pill(tr("How to"), PhoneUi.BLUE) {
+                    else addView(u.pill(tr("How to"), PhoneUi.PLAIN) {
                         val f = "INSTALL.md"
                         openLink("https://github.com/dallasjanssen/wayside/blob/wayside/docs/$f")
                     }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = u.dp(8) })
@@ -229,8 +243,11 @@ class MainActivity : AppCompatActivity() {
             })
             list.addView(card, u.lp(4))
         }
+    }
 
-        // Setup check problems that keep Wayside off the car (the installer one has its own card above)
+    /** Setup check problems that keep Wayside off the car (the installer one has its own card). */
+    private fun problemSetup() {
+        val u = ui
         val broken = SetupCheck.items(this, carConnected).filter { it.ok == false && it.blocksCar }
         if (broken.isNotEmpty()) {
             val card = u.card()
@@ -241,8 +258,11 @@ class MainActivity : AppCompatActivity() {
             }
             list.addView(card, u.lp(4))
         }
+    }
 
-        // A new version is out
+    /** A new version is out. */
+    private fun problemUpdate() {
+        val u = ui
         Updates.available(this)?.let { up ->
             val card = u.card()
             u.addRow(card, u.row(u.icon(res = R.drawable.ms_update, bg = PhoneUi.GREEN), tr("Wayside %1\$s is out", up.version),
@@ -252,7 +272,7 @@ class MainActivity : AppCompatActivity() {
                 setPadding(u.dp(12), u.dp(4), u.dp(12), u.dp(10))
                 addView(u.pill(tr("Later"), PhoneUi.MUTED) { Updates.dismiss(this@MainActivity); render() },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = u.dp(8) })
-                addView(u.pill(tr("What's new"), PhoneUi.BLUE) { openLink(Updates.PAGE) },
+                addView(u.pill(tr("What's new"), PhoneUi.PLAIN) { openLink(Updates.PAGE) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = u.dp(8) })
                 // Downloads it and installs it the way Android Auto expects (as if from Google Play), over this one.
                 addView(u.pill(tr("Install"), PhoneUi.GREEN, filled = true) { AaInstall.start(this@MainActivity, isFix = false) })
@@ -277,9 +297,9 @@ class MainActivity : AppCompatActivity() {
         source("b:videos", tr("Phone videos"), tr("Videos on this phone and in Google Drive, on the car"), R.drawable.ms_video) { go(PickedVideosActivity::class.java) }
         source("x:phone", tr("Phone apps and screen"), tr("Your phone's apps on the car"), R.drawable.ms_apps) { go(PhoneAppsActivity::class.java) }
         val set = GarageButton.isSet(this)
-        u.addRow(card, u.row(u.icon(res = R.drawable.ic_garage), if (set) GarageButton.name(this) else "Garage or door",
-            if (set) "On the car's home screen" + (if (GarageButton.confirm(this)) " · asks for a second tap" else " · works on the first tap")
-            else "A button on the car screen that calls a Home Assistant webhook, parked or driving", { garageDialog() }, u.chevron()))
+        u.addRow(card, u.row(u.icon(res = R.drawable.ic_garage), if (set) GarageButton.name(this) else tr("Garage or door"),
+            if (set) tr("On the car's home screen") + (if (GarageButton.confirm(this)) tr(" · asks for a second tap") else tr(" · works on the first tap"))
+            else tr("A button on the car screen that calls a Home Assistant webhook, parked or driving"), { garageDialog() }, u.chevron()))
         sources.addView(card)
 
         val more = u.card()
@@ -311,19 +331,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun garageDialog() {
-        val name = android.widget.EditText(this).apply { hint = "Name, e.g. Garage"; setText(if (GarageButton.isSet(this@MainActivity)) GarageButton.name(this@MainActivity) else "Garage"); setSingleLine() }
+        val name = android.widget.EditText(this).apply { hint = tr("Name, e.g. Garage"); setText(if (GarageButton.isSet(this@MainActivity)) GarageButton.name(this@MainActivity) else tr("Garage")); setSingleLine() }
         val url = android.widget.EditText(this).apply {
             hint = "https://your-address/api/webhook/secret-id"; setText(GarageButton.url(this@MainActivity)); setSingleLine()
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
-        val twice = android.widget.CheckBox(this).apply { text = "Ask for a second tap (safer on a bumpy road)"; isChecked = GarageButton.confirm(this@MainActivity) }
+        val twice = android.widget.CheckBox(this).apply { text = tr("Ask for a second tap (safer on a bumpy road)"); isChecked = GarageButton.confirm(this@MainActivity) }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0)
             addView(name); addView(url); addView(twice)
-            addView(ui.note("Treat this address like a key: anyone who has it can press the button. It stays on this phone and is left out of backups."))
+            addView(ui.note(tr("Treat this address like a key: anyone who has it can press the button. It stays on this phone and is left out of backups.")))
         }
-        val d = AlertDialog.Builder(this).setTitle("Home Assistant button").setView(box)
-            .setPositiveButton("Save", null).setNegativeButton(tr("Cancel"), null)
+        val d = AlertDialog.Builder(this).setTitle(tr("Home Assistant button")).setView(box)
+            .setPositiveButton(tr("Save"), null).setNegativeButton(tr("Cancel"), null)
             .apply { if (GarageButton.isSet(this@MainActivity)) setNeutralButton(tr("Remove")) { _, _ -> GarageButton.clear(this@MainActivity); garageChanged() } }
             .show()
         // Checked before closing, so a wrong address can be corrected.

@@ -34,7 +34,7 @@ class StreamingActivity : AppCompatActivity() {
             u.addRow(svc, u.row(u.icon(url = Sites.iconUrl(s), res = if (s.discreet) R.drawable.ms_web else 0), s.name,
                 when (st) { SignIn.State.IN -> "✓ " + tr("Signed in") + " · " + Site.shownHost(s.url); SignIn.State.OUT -> tr("Not signed in") + " · " + Site.shownHost(s.url); else -> Site.shownHost(s.url) },
                 null,
-                if (st == SignIn.State.IN) u.pill(tr("Account"), PhoneUi.GREEN) { open(s) } else u.pill(tr("Sign in"), PhoneUi.BLUE) { open(s) },
+                if (st == SignIn.State.IN) u.pill(tr("Account"), PhoneUi.GREEN) { open(s) } else u.pill(tr("Sign in"), PhoneUi.PLAIN) { open(s) },
                 u.pill(tr("On car"), PhoneUi.ACCENT, filled = true) {
                     Toast.makeText(this, CarController.openFromPhone(s.url, s.desktop) ?: tr("Opened on the car screen"), Toast.LENGTH_SHORT).show()
                 }))

@@ -51,7 +51,7 @@ class SettingsActivity : AppCompatActivity() {
         val screen = u.card()
         val pct = (Prefs.carScale(this) * 100).toInt()
         u.addRow(screen, u.row(u.icon(res = R.drawable.ms_zoom), tr("Size: %1\$s%%", pct), tr("Applies the next time you connect to the car"), null,
-            u.pill("−", PhoneUi.BLUE) { changeScale(-0.1f) }, u.pill("+", PhoneUi.BLUE) { changeScale(0.1f) }))
+            u.pill("−", PhoneUi.PLAIN) { changeScale(-0.1f) }, u.pill("+", PhoneUi.PLAIN) { changeScale(0.1f) }))
         val mg = Prefs.carMargins(this)
         u.addRow(screen, u.row(u.icon(res = R.drawable.ms_screen), tr("Car screen margins"),
             if (mg.all { it == 0 }) tr("If Android Auto covers part of Wayside, move it inward") else tr("Left %1\$s · top %2\$s · right %3\$s · bottom %4\$s", mg[0], mg[1], mg[2], mg[3]),
@@ -65,7 +65,7 @@ class SettingsActivity : AppCompatActivity() {
             when (nm) { Night.NIGHT -> tr("Always night colours"); Night.DAY -> tr("Always day colours")
                 else -> tr("Automatic · follows the car (its lights), else sunset where you are") },
             { Night.setMode(this, (nm + 1) % 3); render() },
-            u.pill(when (nm) { Night.NIGHT -> tr("Night"); Night.DAY -> tr("Day"); else -> tr("Auto") }, PhoneUi.BLUE, filled = true) { Night.setMode(this, (nm + 1) % 3); render() }))
+            u.pill(when (nm) { Night.NIGHT -> tr("Night"); Night.DAY -> tr("Day"); else -> tr("Auto") }, PhoneUi.PLAIN, filled = true) { Night.setMode(this, (nm + 1) % 3); render() }))
         val claim = Prefs.sp(this).getBoolean("cluster_claim", false)
         val cl = Cluster.wanted(this)
         u.addRow(screen, u.row(u.icon(res = R.drawable.ms_rocket, bg = if (Cluster.active) PhoneUi.GREEN else 0xFF37474F.toInt()), tr("Screen behind the steering wheel"),
@@ -97,7 +97,7 @@ class SettingsActivity : AppCompatActivity() {
         val next = Prefs.sp(this).getString("skip_mode", "seek") == "next"
         u.addRow(buttons, u.row(u.icon(res = R.drawable.ms_rocket, bg = 0xFF5E35B1.toInt()), tr("Next/previous buttons in videos"),
             tr("The steering wheel's skip buttons on YouTube: jump 30 seconds, or go to the next video. Other sites always jump."), null,
-            u.pill(if (next) tr("Next video") else tr("Jump 30 s"), PhoneUi.BLUE, filled = true) {
+            u.pill(if (next) tr("Next video") else tr("Jump 30 s"), PhoneUi.PLAIN, filled = true) {
                 Prefs.sp(this).edit().putString("skip_mode", if (next) "seek" else "next").apply(); render()
             }))
         u.addRow(buttons, u.row(u.icon(res = SideButton.icon(this)), tr("Second side button"), SideButton.label(this), {
@@ -153,7 +153,7 @@ class SettingsActivity : AppCompatActivity() {
             { startActivity(Intent(this, HelpActivity::class.java).putExtra("advanced", true)) }, u.chevron()))
         u.addRow(trouble, u.row(u.icon(res = R.drawable.ms_list, bg = PhoneUi.ACCENT), tr("Questions and answers"), tr("Installing, the car screen, sound"),
             { startActivity(Intent(this, HelpActivity::class.java).putExtra("faq", true)) }, u.chevron()))
-        u.addRow(trouble, u.row(u.icon(res = R.drawable.ms_web, bg = PhoneUi.BLUE), tr("Report a problem"),
+        u.addRow(trouble, u.row(u.icon(res = R.drawable.ms_web, bg = PhoneUi.PLAIN), tr("Report a problem"),
             tr("Opens a GitHub issue with your Wayside version, phone, Android and browser details filled in. Add what happened and a screenshot."),
             { openLink(Diagnostics.reportUrl(this)) }, u.chevron()))
         list.addView(trouble)

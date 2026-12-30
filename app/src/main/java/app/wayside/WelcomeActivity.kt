@@ -114,7 +114,7 @@ class WelcomeActivity : AppCompatActivity() {
             val mark = when (item.ok) { true -> "✓"; false -> "✗"; else -> "–" }
             val color = when (item.ok) { true -> PhoneUi.GREEN; false -> PhoneUi.RED; else -> PhoneUi.MUTED }
             val label = item.fixLabel; val action = item.fix
-            val fix = if (item.ok != true && label != null && action != null) u.pill(label, PhoneUi.BLUE, filled = true) { action(this) } else null
+            val fix = if (item.ok != true && label != null && action != null) u.pill(label, PhoneUi.PLAIN, filled = true) { action(this) } else null
             val icon = u.text(mark, 20f, color, bold = true).apply { gravity = Gravity.CENTER; minWidth = u.dp(28) }
             if (fix != null) u.addRow(card, u.row(icon, item.title, item.detail, null, fix)) else u.addRow(card, u.row(icon, item.title, item.detail))
         }
@@ -193,13 +193,13 @@ class WelcomeActivity : AppCompatActivity() {
             val st = Permissions.status(this, p)
             val right = when {
                 st == Permissions.Status.GRANTED -> u.text(tr("Allowed"), 13f, PhoneUi.GREEN, bold = true)
-                else -> u.pill(if (st == Permissions.Status.DENIED) tr("Allow in Settings") else tr("Allow"), PhoneUi.BLUE, filled = true) { Permissions.ask(this, p) }
+                else -> u.pill(if (st == Permissions.Status.DENIED) tr("Allow in Settings") else tr("Allow"), PhoneUi.PLAIN, filled = true) { Permissions.ask(this, p) }
             }
             u.addRow(card, u.row(null, p.title, p.why, null, right))
         }
         col.addView(card)
         val next = list.firstOrNull { Permissions.status(this, it) == Permissions.Status.NOT_SET }
-        if (next != null) col.addView(u.bigButton(tr("Allow the next one: %1\$s", next.title), PhoneUi.BLUE, filled = false) { Permissions.ask(this, next) }, u.lp(14))
+        if (next != null) col.addView(u.bigButton(tr("Allow the next one: %1\$s", next.title), PhoneUi.PLAIN, filled = false) { Permissions.ask(this, next) }, u.lp(14))
         col.addView(u.note(tr("Change these any time in Settings › Permissions.")))
         nav(col, next = { if (alone) finish() else show(P_NOTIFY) })
     }
@@ -218,7 +218,7 @@ class WelcomeActivity : AppCompatActivity() {
             }))
         }
         col.addView(card)
-        if (!allowed) col.addView(u.bigButton(tr("Allow notifications"), PhoneUi.BLUE) { Permissions.askNotifications(this) }, u.lp(14))
+        if (!allowed) col.addView(u.bigButton(tr("Allow notifications"), PhoneUi.PLAIN) { Permissions.askNotifications(this) }, u.lp(14))
         else col.addView(u.note(tr("Notifications are allowed for Wayside.")))
         Prefs.sp(this).edit().putBoolean(NOTIFY_SEEN, true).apply()
         nav(col, next = { if (alone) finish() else show(P_READY) }, nextLabel = if (allowed) tr("Next") else tr("Continue without notifications"))

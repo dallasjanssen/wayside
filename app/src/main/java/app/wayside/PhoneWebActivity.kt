@@ -117,12 +117,12 @@ class PhoneWebActivity : AppCompatActivity() {
         box.addView(u.text(tr("Choose Google as the autofill service and they appear above the keyboard. Passkeys only work in Chrome, so use your password here."), 13f, PhoneUi.MUTED)
             .apply { setPadding(0, u.dp(4), 0, u.dp(6)) })
         box.addView(android.widget.LinearLayout(this).apply {
-            addView(u.pill(tr("Use Google"), PhoneUi.BLUE, filled = true) {
+            addView(u.pill(tr("Use Google"), PhoneUi.PLAIN, filled = true) {
                 if (!Autofill.openSettings(this@PhoneWebActivity)) android.widget.Toast.makeText(this@PhoneWebActivity,
                     tr("In Settings, search for \"Autofill service\" and choose Google."), android.widget.Toast.LENGTH_LONG).show()
             })
             addView(android.view.View(this@PhoneWebActivity), android.widget.LinearLayout.LayoutParams(u.dp(8), 1))
-            addView(u.pill(tr("Look up a password"), PhoneUi.BLUE) { Autofill.openSavedPasswords(this@PhoneWebActivity) })
+            addView(u.pill(tr("Look up a password"), PhoneUi.PLAIN) { Autofill.openSavedPasswords(this@PhoneWebActivity) })
             addView(android.view.View(this@PhoneWebActivity), android.widget.LinearLayout.LayoutParams(u.dp(8), 1))
             addView(u.pill(tr("Hide"), PhoneUi.MUTED) { Autofill.hideTip(this@PhoneWebActivity); renderTip() })
         })

@@ -73,7 +73,11 @@ class BrowserScreen(carContext: CarContext, private val simple: Boolean = false)
         try { carContext.getCarService(AppManager::class.java).setSurfaceCallback(this); CarLog.add(carContext, "car screen opened") } catch (e: Exception) { CarLog.error(carContext, "setSurfaceCallback", e) }
         CarController.openKeyboard = { try { screenManager.push(TypeScreen(carContext)) } catch (e: Exception) { CarLog.error(carContext, "open keyboard", e) } }
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { CarController.back() }
+            // On Wayside's home with nothing behind it, Back leaves Wayside.
+            override fun handleOnBackPressed() {
+                if (CarController.hasBack()) CarController.back()
+                else try { carContext.finishCarApp() } catch (e: Exception) { CarLog.error(carContext, "leave on back", e) }
+            }
         })
         if (simple) CarController.onPhoneOpen = {
             // A link sent from the phone: show the play screen, whatever menu was open.
@@ -206,8 +210,8 @@ private fun Screen.simplePlay(kind: String, action: (CarUi) -> Unit) {
     try { screenManager.popToRoot() } catch (_: Exception) {}
 }
 
-/** The menu: your streaming services, Live TV, and Phone videos. */
-class SimpleHomeScreen(carContext: CarContext) : Screen(carContext) {
+/** The menu: every tile of the car's home, in your order. [from] is where this page of a long list starts. */
+class SimpleHomeScreen(carContext: CarContext, private val from: Int = 0) : Screen(carContext) {
     override fun onGetTemplate(): Template {
         val c = carContext
         val sites = Sites.load(c)
@@ -216,18 +220,29 @@ class SimpleHomeScreen(carContext: CarContext) : Screen(carContext) {
             .setTitle(title.ifBlank { "Wayside" }).setImage(rowIcon(c, icon)).setBrowsable(browsable).setOnClickListener { onClick() }.build()
         val rows = ArrayList<Row>()
         for (t in Tiles.visible(c)) {
-            if (t.key == "b:tv") {
-                rows += row(tr("Live TV"), R.drawable.ic_tv, true) { screenManager.push(SimpleTvScreen(c)) }
-            } else if (t.key == "b:videos") {
-                rows += row(tr("Phone videos"), R.drawable.ms_video, true) { screenManager.push(SimpleVideosScreen(c)) }
-            } else if (t.key.startsWith("s:")) {
-                val s = sites.firstOrNull { it.url == t.key.removePrefix("s:") } ?: continue
-                rows += row(s.name, R.drawable.ms_web) {
-                    simplePlay("web") { it.open(s) }
+            val look = Look.tile(t.key, t.label)
+            rows += when {
+                t.key == "b:tv" -> row(tr("Live TV"), R.drawable.ic_tv, true) { screenManager.push(SimpleTvScreen(c)) }
+                t.key == "b:videos" -> row(tr("Phone videos"), R.drawable.ms_video, true) { screenManager.push(SimpleVideosScreen(c)) }
+                t.key.startsWith("s:") -> {
+                    val s = sites.firstOrNull { it.url == t.key.removePrefix("s:") } ?: continue
+                    row(s.name, R.drawable.ms_web) { simplePlay("web") { it.open(s) } }
+                }
+                else -> row(look.label, look.icon) {
+                    simplePlay(if (t.key == "b:web") "web" else "other") { ui ->
+                        ui.openFromPhone(t.key)?.let { why -> CarToast.makeText(c, why, CarToast.LENGTH_SHORT).show() }
+                    }
                 }
             }
         }
-        rows.take(listLimit(c)).forEach { list.addItem(it) }
+        // More tiles than this car shows in one list: the last row leads to the rest.
+        val limit = listLimit(c)
+        val left = rows.drop(from)
+        if (left.size <= limit || limit < 2) left.take(limit).forEach { list.addItem(it) }
+        else {
+            left.take(limit - 1).forEach { list.addItem(it) }
+            list.addItem(row(tr("More"), R.drawable.ms_list, true) { screenManager.push(SimpleHomeScreen(c, from + limit - 1)) })
+        }
         return ListTemplate.Builder().setTitle(tr("Wayside")).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
     }
 }

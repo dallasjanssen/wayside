@@ -126,14 +126,14 @@ class HelpActivity : AppCompatActivity() {
         SetupCheck.items(this, carConnected).forEach { it ->
             val color = when (it.ok) { true -> PhoneUi.GREEN; false -> PhoneUi.RED; null -> PhoneUi.MUTED }
             val fix = it.fix
-            val right = if (it.fixLabel != null && fix != null) arrayOf<View>(u.pill(it.fixLabel, if (it.ok == false) PhoneUi.RED else PhoneUi.BLUE) { fix(this) }) else emptyArray()
+            val right = if (it.fixLabel != null && fix != null) arrayOf<View>(u.pill(it.fixLabel, if (it.ok == false) PhoneUi.RED else PhoneUi.PLAIN) { fix(this) }) else emptyArray()
             u.addRow(check, u.row(u.icon(res = R.drawable.ms_shield, bg = color), it.title, it.detail, null, *right))
         }
         page.addView(check)
         // ---- Diagnostics ----
         page.addView(u.section(tr("Diagnostics")))
         val diag = u.card()
-        u.addRow(diag, u.row(u.icon(res = R.drawable.ms_web, bg = PhoneUi.BLUE), tr("Report a problem"),
+        u.addRow(diag, u.row(u.icon(res = R.drawable.ms_web, bg = PhoneUi.PLAIN), tr("Report a problem"),
             tr("Opens a GitHub issue with your Wayside version, phone, Android and browser details filled in. Add what happened and a screenshot."),
             { openLink(Diagnostics.reportUrl(this)) }, u.chevron()))
         u.addRow(diag, u.row(u.icon(res = R.drawable.ms_list, bg = 0xFF455A64.toInt()), tr("Performance report"),
