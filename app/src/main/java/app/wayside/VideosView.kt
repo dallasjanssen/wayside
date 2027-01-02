@@ -22,6 +22,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * "Phone videos" on the car: the videos saved on the phone (camera, downloads, recordings), newest first.
@@ -67,12 +70,12 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
     /** Simple controls: play the video picked in the car's own list. */
     fun playById(id: Long) {
         Net.io.execute {
-            val v = load(context).firstOrNull { it.id == id }
+            val v = load(context, rescan = false).firstOrNull { it.id == id }
             if (v != null) post { play(v) }
         }
     }
 
-    fun start() { if (playerView.visibility != VISIBLE) render() }
+    fun start() { if (playerView.visibility != VISIBLE) { if (shownList == null) render(thenCheck = true) else refresh() } }
 
     fun playPause() {
         val p = playerOrNull ?: return
@@ -93,7 +96,8 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         current = null
         playerView.visibility = GONE
         scroll.visibility = VISIBLE
-        render()
+        // The list is still there, scrolled where you left it: only the "continue from" lines change.
+        if (shownList == null) render() else rows.values.forEach { (v, line) -> line.text = subtitle(v) }
         onPlayerChanged?.invoke()
         return true
     }
@@ -150,7 +154,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
     private var query = ""
 
     /** The keyboard button's text: shows only the videos whose name contains it. */
-    fun search(q: String) { query = q.trim(); if (playerView.visibility != VISIBLE) render() }
+    fun search(q: String) { query = q.trim(); if (playerView.visibility != VISIBLE) render() else shownList = null }
 
     private fun chip(label: String, onTap: () -> Unit) = text(label, 14f, bold = true).apply {
         setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -159,52 +163,102 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         setOnClickListener { onTap() }
     }
 
-    private fun render() {
-        val g = ++renderGen // two quick opens must not both add their list (every video twice)
+    /** What the list on screen was built from; null when there is no finished list to keep. */
+    private var shownList: List<Any>? = null
+    private var shownRows = 0
+    private val rows = HashMap<Long, Pair<Video, TextView>>()
+
+    private fun listKey(vids: List<Video>): List<Any> =
+        listOf(sort, query, PickedVideos.folders(context).isNotEmpty()) + vids.map { Triple(it.id, it.name, it.durationMs) }
+
+    private fun mayList() = PickedVideos.folders(context).isNotEmpty() || hasAccess(context) || PickedVideos.all(context).isNotEmpty()
+
+    private fun header() {
         listBox.removeAllViews()
+        rows.clear()
         listBox.addView(text(tr("Phone videos"), 22f, bold = true))
-        val folders = PickedVideos.folders(context).isNotEmpty()
-        if (!folders && !hasAccess(context)) {
+        if (PickedVideos.folders(context).isEmpty() && !hasAccess(context))
             listBox.addView(text(tr("On the phone, open Wayside › Phone videos on the car and tap Allow, so Wayside can show the videos saved on your phone."), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) })
-            if (PickedVideos.all(context).isEmpty()) return
+    }
+
+    /**
+     * A new list, from the top, from the last folder scan if there is one: Drive is slow to answer.
+     * [thenCheck] reads the folders again afterwards, when the list came from that earlier scan.
+     */
+    private fun render(thenCheck: Boolean = false) {
+        val g = ++renderGen // two quick opens must not both add their list (every video twice)
+        shownList = null
+        header()
+        scroll.scrollTo(0, 0)
+        if (!mayList()) return
+        val loading = text(tr("Loading…"), 14f, 0xFFB3B9C4.toInt())
+        listBox.addView(loading)
+        val order = sort; val q = query
+        Net.io.execute {
+            val saved = lastScan(context) != null
+            val vids = load(context, order, q, rescan = false)
+            post {
+                if (g != renderGen) return@post
+                listBox.removeView(loading)
+                show(vids, PAGE)
+                if (thenCheck && saved) refresh()
+            }
         }
+    }
+
+    /** The list stays on screen while the folders are read again; it is rebuilt, in place, only if they changed. */
+    private fun refresh() {
+        val g = ++renderGen
+        if (!mayList()) { render(); return }
+        rows.values.forEach { (v, line) -> line.text = subtitle(v) }
         val order = sort; val q = query
         Net.io.execute {
             val vids = load(context, order, q)
             post {
-                if (g != renderGen) return@post
-                if (vids.isEmpty() && q.isEmpty()) {
-                    listBox.addView(text(if (folders) tr("No videos in your folders yet.") else tr("No videos saved on this phone yet."), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) })
-                    return@post
-                }
-                // Order and search: one chip changes the order (newest, oldest, name, size), the other clears a search.
-                listBox.addView(LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, dp(4))
-                    addView(chip("⇅  " + tr("Change order")) {
-                        sort = when (sort) { "new" -> "old"; "old" -> "name"; "name" -> "size"; else -> "new" }; render()
-                    })
-                    if (q.isNotEmpty()) addView(chip("✕  " + tr("Clear search")) { query = ""; render() })
-                })
-                val count = when (order) {
-                    "old" -> tr("%1\$s videos · oldest first", vids.size)
-                    "name" -> tr("%1\$s videos · by name", vids.size)
-                    "size" -> tr("%1\$s videos · largest first", vids.size)
-                    else -> tr("%1\$s videos · newest first", vids.size)
-                }
-                listBox.addView(text(if (q.isEmpty()) count else tr("Results for “%1\$s” · %2\$s", q, vids.size), 13f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(4), 0, dp(2)) })
-                if (q.isEmpty()) listBox.addView(text(tr("Search by name with the keyboard button on the left."), 12f, 0xFF7E8090.toInt()).apply { setPadding(0, 0, 0, dp(8)) })
-                if (vids.isEmpty()) { listBox.addView(text(tr("No videos match “%1\$s”.", q), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) }); return@post }
-                addRows(vids, 0)
+                if (g != renderGen || listKey(vids) == shownList) return@post
+                val had = shownRows
+                header()
+                show(vids, maxOf(PAGE, had))
             }
         }
+    }
+
+    private fun show(vids: List<Video>, count: Int) {
+        shownList = listKey(vids)
+        shownRows = 0
+        val q = query
+        val folders = PickedVideos.folders(context).isNotEmpty()
+        if (vids.isEmpty() && q.isEmpty()) {
+            listBox.addView(text(if (folders) tr("No videos in your folders yet.") else tr("No videos saved on this phone yet."), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) })
+            return
+        }
+        // Order and search: one chip changes the order (newest, oldest, name, size), the other clears a search.
+        listBox.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, dp(4))
+            addView(chip("⇅  " + tr("Change order")) {
+                sort = when (sort) { "new" -> "old"; "old" -> "name"; "name" -> "size"; else -> "new" }; render()
+            })
+            if (q.isNotEmpty()) addView(chip("✕  " + tr("Clear search")) { query = ""; render() })
+        })
+        val total = when (sort) {
+            "old" -> tr("%1\$s videos · oldest first", vids.size)
+            "name" -> tr("%1\$s videos · by name", vids.size)
+            "size" -> tr("%1\$s videos · largest first", vids.size)
+            else -> tr("%1\$s videos · newest first", vids.size)
+        }
+        listBox.addView(text(if (q.isEmpty()) total else tr("Results for “%1\$s” · %2\$s", q, vids.size), 13f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(4), 0, dp(2)) })
+        if (q.isEmpty()) listBox.addView(text(tr("Search by name with the keyboard button on the left."), 12f, 0xFF7E8090.toInt()).apply { setPadding(0, 0, 0, dp(8)) })
+        if (vids.isEmpty()) { listBox.addView(text(tr("No videos match “%1\$s”.", q), 15f, 0xFFB3B9C4.toInt()).apply { setPadding(0, dp(10), 0, 0) }); return }
+        addRows(vids, 0, count)
     }
 
     /**
      * Rows a page at a time: a phone with thousands of videos used to build every row and thumbnail at once,
      * which filled the memory and held up everything else (#7).
      */
-    private fun addRows(vids: List<Video>, from: Int) {
-        val to = minOf(vids.size, from + PAGE)
+    private fun addRows(vids: List<Video>, from: Int, count: Int = PAGE) {
+        val to = minOf(vids.size, from + count)
+        shownRows = to
         for (i in from until to) listBox.addView(row(vids[i]))
         if (to < vids.size) listBox.addView(text(tr("Show more (%1\$s)", vids.size - to), 16f, bold = true).apply {
             gravity = Gravity.CENTER; setPadding(dp(12), dp(14), dp(12), dp(14))
@@ -233,11 +287,16 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         }
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
         col.addView(text(v.name, 16f, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
-        val pos = prefs().getLong("pos_${v.id}", 0L)
-        val sub = (if (v.picked) tr("Added on the phone") else duration(v.durationMs)) + if (pos > 5000) tr(" · continue from %1\$s", duration(pos)) else ""
-        col.addView(text(sub, 13f, 0xFFB3B9C4.toInt()))
+        val line = text(subtitle(v), 13f, 0xFFB3B9C4.toInt())
+        rows[v.id] = v to line
+        col.addView(line)
         addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         setOnClickListener { play(v) }
+    }
+
+    private fun subtitle(v: Video): String {
+        val pos = prefs().getLong("pos_${v.id}", 0L)
+        return (if (v.picked) tr("Added on the phone") else duration(v.durationMs)) + if (pos > 5000) tr(" · continue from %1\$s", duration(pos)) else ""
     }
 
     private fun duration(ms: Long): String {
@@ -265,14 +324,48 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         fun hasAccess(c: Context) = c.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED ||
             (Build.VERSION.SDK_INT >= 34 && c.checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED") == PackageManager.PERMISSION_GRANTED)
 
-        fun load(c: Context, sort: String = "new", query: String = ""): List<Video> {
+        /** The last scan of the chosen folders, and which folders it was of. Also saved, for the next start. */
+        @Volatile private var scan: Pair<List<String>, List<PickedVideos.Found>>? = null
+
+        private fun scanFile(c: Context) = File(c.cacheDir, "folder_videos.json")
+
+        /** What the chosen folders held last time, or null if they haven't been read (or have changed since). */
+        private fun lastScan(c: Context): List<PickedVideos.Found>? {
+            val folders = PickedVideos.folders(c).map { it.uri.toString() }
+            if (folders.isEmpty()) return null
+            val last = scan ?: try {
+                val saved = JSONObject(scanFile(c).readText())
+                val of = saved.getJSONArray("folders"); val found = saved.getJSONArray("videos")
+                Pair(List(of.length()) { of.getString(it) }, List(found.length()) {
+                    val v = found.getJSONObject(it)
+                    PickedVideos.Found(Uri.parse(v.getString("uri")), v.getString("name"), v.getLong("modified"), v.getLong("size"))
+                }).also { scan = it }
+            } catch (_: Exception) { null }
+            return last?.takeIf { it.first == folders }?.second
+        }
+
+        private fun folderVideos(c: Context, rescan: Boolean): List<PickedVideos.Found> {
+            if (!rescan) lastScan(c)?.let { return it }
+            val folders = PickedVideos.folders(c).map { it.uri.toString() }
+            val found = PickedVideos.inFolders(c)
+            scan = folders to found
+            try {
+                val list = JSONArray()
+                found.forEach { list.put(JSONObject().put("uri", it.uri.toString()).put("name", it.name).put("modified", it.modified).put("size", it.size)) }
+                scanFile(c).writeText(JSONObject().put("folders", JSONArray(folders)).put("videos", list).toString())
+            } catch (_: Exception) {} // no room: the next start reads the folders again
+            return found
+        }
+
+        /** [rescan] false answers from the last folder scan, if there is one for these folders. */
+        fun load(c: Context, sort: String = "new", query: String = "", rescan: Boolean = true): List<Video> {
             val added = PickedVideos.all(c).filter { it.name.contains(query, ignoreCase = true) }
                 .map { Video(PickedVideos.id(it.uri.toString()), it.uri, it.name, 0, picked = true) }
             // Added videos come first; by name, they are sorted in with the rest.
             fun joined(phone: List<Video>) = if (sort == "name") (added + phone).sortedBy { it.name.lowercase() } else added + phone
             // Chosen folders replace "every video on the phone".
             if (PickedVideos.folders(c).isNotEmpty()) {
-                val found = PickedVideos.inFolders(c).filter { it.name.contains(query, ignoreCase = true) }
+                val found = folderVideos(c, rescan).filter { it.name.contains(query, ignoreCase = true) }
                 val sorted = when (sort) {
                     "old" -> found.sortedBy { it.modified }
                     "name" -> found.sortedBy { it.name.lowercase() }
