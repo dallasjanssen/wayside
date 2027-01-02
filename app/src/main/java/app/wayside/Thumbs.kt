@@ -7,6 +7,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
+import android.os.Process
 import android.os.SystemClock
 import android.util.LruCache
 import android.util.Size
@@ -26,6 +27,8 @@ object Thumbs {
     private val timer = Executors.newSingleThreadScheduledExecutor()
     private const val TIMEOUT_S = 8L
     private const val RETRY_MS = 60_000L
+    /** True while a video plays: making thumbnails uses the same video hardware, so waiting ones are dropped. */
+    @Volatile var hold = false
 
     /** Only for files already on the phone: reading a frame from a cloud file would download it. */
     private val ON_PHONE = setOf(
@@ -39,6 +42,9 @@ object Thumbs {
         if (failedAt[id]?.let { SystemClock.uptimeMillis() - it < RETRY_MS } == true || !loading.add(id)) return
         val app = c.applicationContext
         Net.thumbs.execute {
+            if (hold) { loading.remove(id); return@execute } // asked again when the list is back
+            // Below the screen's own work, so scrolling stays smooth while these are made.
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
             val bmp = load(app, id, uri)
             if (bmp != null) { memory.put(id, bmp); failedAt.remove(id) } else failedAt[id] = SystemClock.uptimeMillis()
             loading.remove(id)

@@ -96,6 +96,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         savePosition()
         playerOrNull?.stop()
         current = null
+        Thumbs.hold = false
         playerView.visibility = GONE
         scroll.visibility = VISIBLE
         // The list is still there, scrolled where you left it: only the "continue from" lines change.
@@ -111,12 +112,14 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         playerOrNull?.release(); playerOrNull = null
         playerView.player = null
         current = null
+        Thumbs.hold = false
         playerView.visibility = GONE
         scroll.visibility = VISIBLE
     }
 
     private fun play(v: Video) {
         current = v
+        Thumbs.hold = true
         scroll.visibility = GONE
         playerView.visibility = VISIBLE
         onPlayerChanged?.invoke()
