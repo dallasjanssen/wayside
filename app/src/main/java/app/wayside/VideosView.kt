@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.text.TextUtils
-import android.util.Size
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -50,6 +49,9 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
 
     init {
         setBackgroundColor(0xFF101614.toInt())
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> thumbsSoon() }
+        scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> thumbsSoon() }
+        listBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> thumbsSoon() }
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(playerView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
@@ -97,7 +99,8 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         playerView.visibility = GONE
         scroll.visibility = VISIBLE
         // The list is still there, scrolled where you left it: only the "continue from" lines change.
-        if (shownList == null) render() else rows.values.forEach { (v, line) -> line.text = subtitle(v) }
+        if (shownList == null) render() else rows.values.forEach { it.line.text = subtitle(it.video) }
+        thumbsSoon()
         onPlayerChanged?.invoke()
         return true
     }
@@ -166,7 +169,21 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
     /** What the list on screen was built from; null when there is no finished list to keep. */
     private var shownList: List<Any>? = null
     private var shownRows = 0
-    private val rows = HashMap<Long, Pair<Video, TextView>>()
+    private val rows = HashMap<Long, Row>()
+    private class Row(val video: Video, val line: TextView, val box: View, val thumb: ImageView)
+
+    private val showThumbs = Runnable {
+        // Only the rows on screen and a screen either side: asking for all of them at once held up the ones in view.
+        val h = scroll.height
+        if (h == 0 || scroll.visibility != VISIBLE) return@Runnable
+        rows.values.forEach { r ->
+            if (r.thumb.drawable == null && r.box.bottom >= scroll.scrollY - h && r.box.top <= scroll.scrollY + 2 * h)
+                Thumbs.show(context, r.video.id, r.video.uri, r.thumb)
+        }
+    }
+
+    /** Once the list has settled (laid out, or done scrolling). */
+    private fun thumbsSoon() { removeCallbacks(showThumbs); postDelayed(showThumbs, 120) }
 
     private fun listKey(vids: List<Video>): List<Any> =
         listOf(sort, query, PickedVideos.folders(context).isNotEmpty()) + vids.map { Triple(it.id, it.name, it.durationMs) }
@@ -210,7 +227,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
     private fun refresh() {
         val g = ++renderGen
         if (!mayList()) { render(); return }
-        rows.values.forEach { (v, line) -> line.text = subtitle(v) }
+        rows.values.forEach { it.line.text = subtitle(it.video) }
         val order = sort; val q = query
         Net.io.execute {
             val vids = load(context, order, q)
@@ -259,6 +276,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
     private fun addRows(vids: List<Video>, from: Int, count: Int = PAGE) {
         val to = minOf(vids.size, from + count)
         shownRows = to
+        thumbsSoon()
         for (i in from until to) listBox.addView(row(vids[i]))
         if (to < vids.size) listBox.addView(text(tr("Show more (%1\$s)", vids.size - to), 16f, bold = true).apply {
             gravity = Gravity.CENTER; setPadding(dp(12), dp(14), dp(12), dp(14))
@@ -279,16 +297,11 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
             setBackgroundColor(0xFF222C28.toInt())
         }
         addView(thumb, LinearLayout.LayoutParams(dp(112), dp(63)))
-        val cached = thumbs.get(v.id)
-        if (cached != null) thumb.setImageBitmap(cached)
-        else if (Build.VERSION.SDK_INT >= 29) Net.thumbs.execute {
-            val bmp = try { context.contentResolver.loadThumbnail(v.uri, Size(224, 126), null) } catch (e: Exception) { null }
-            if (bmp != null) { thumbs.put(v.id, bmp); thumb.post { thumb.setImageBitmap(bmp) } }
-        }
+        thumb.tag = v.id
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
         col.addView(text(v.name, 16f, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
         val line = text(subtitle(v), 13f, 0xFFB3B9C4.toInt())
-        rows[v.id] = v to line
+        rows[v.id] = Row(v, line, this, thumb)
         col.addView(line)
         addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         setOnClickListener { play(v) }
@@ -314,11 +327,6 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
 
     companion object {
         private const val PAGE = 40
-        /** Recent thumbnails, at most 8 MB. */
-        private val thumbs = object : android.util.LruCache<Long, android.graphics.Bitmap>(8 * 1024 * 1024) {
-            override fun sizeOf(key: Long, value: android.graphics.Bitmap) = value.byteCount
-        }
-
         val PERMISSION: String = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
 
         fun hasAccess(c: Context) = c.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED ||
